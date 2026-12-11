@@ -36,6 +36,9 @@ public sealed record AnalyzedModule(
 
     /// <summary>Described in the user's own catalog (see <see cref="UserCatalog"/>).</summary>
     public bool UserDefined { get; init; }
+
+    /// <summary>The Atomic rig side this box stands for, its bonded members folded into it (see <see cref="AtomicRigs"/>).</summary>
+    public AtomicSide? Rig { get; init; }
 }
 
 /// <summary>
@@ -113,4 +116,10 @@ public sealed record PatchAnalysis(
 
     /// <summary>Modules worth describing in a user catalog, one per "Plugin/Model", in key order.</summary>
     public IReadOnlyList<UncataloguedModule> Uncatalogued { get; init; } = Array.Empty<UncataloguedModule>();
+
+    /// <summary>
+    /// Cables between two members of one Atomic rig side: inside its box, so neither a link of the diagram nor a feedback
+    /// loop. Both ends name the box (<see cref="PatchCable.From"/> and To are its id), their ports the members.
+    /// </summary>
+    public IReadOnlyList<AnalyzedCable> InsideCables { get; init; } = Array.Empty<AnalyzedCable>();
 }

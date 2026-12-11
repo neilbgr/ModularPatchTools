@@ -35,7 +35,8 @@ internal static class InspectCommand
             }
             foreach (AnalyzedModule module in inBand)
             {
-                string attached = module.InsertOf is long host ? $" (insert of {analysis.Module(host).Title})" : "";
+                string attached = module.InsertOf is long host ? $" (insert of {analysis.Module(host).Title})"
+                    : module.Rig is AtomicSide rig ? $" ({rig.Description})" : "";
                 output.WriteLine($"  {module.Title,-24} {module.Role,-10} {module.Plugin}{attached}");
             }
         }
@@ -55,6 +56,10 @@ internal static class InspectCommand
             string from = analysis.Module(cable.Cable.From.ModuleId).Title;
             string to = analysis.Module(cable.Cable.To.ModuleId).Title;
             output.WriteLine($"  {cable.Signal,-6} {from} '{cable.FromPort}' → {to} '{cable.ToPort}'   ~ {cable.SuggestedIntent}");
+        }
+        foreach (AnalyzedCable cable in analysis.InsideCables)
+        {
+            output.WriteLine($"  {cable.Signal,-6} inside {analysis.Module(cable.Cable.From.ModuleId).Title}: '{cable.FromPort}' → '{cable.ToPort}'");
         }
 
         if (analysis.Loops.Count > 0)

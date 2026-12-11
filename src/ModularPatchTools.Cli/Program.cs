@@ -129,17 +129,33 @@ static int Render(string[] args)
 static int Info(string rawPath, string[] args)
 {
     byte[]? bytes = Read(rawPath);
-    if (bytes is null || UserCatalogs(args) is not UserCatalog user)
+    if (bytes is null || UserCatalogs(args) is not UserCatalog user || Colors(args) is not ColorConvention colors)
     {
         return 1;
     }
     ConvertCommand.WriteOrigin(PatchArchive.Read(bytes), Console.Out);
     Console.WriteLine();
-    return InspectCommand.Run(PatchDiagram.Analyze(bytes, user), Console.Out);
+    return InspectCommand.Run(PatchDiagram.Analyze(bytes, user, colors), Console.Out);
 }
 
 static PatchAnalysis? Load(string rawPath, string[] args) =>
-    Read(rawPath) is byte[] bytes && UserCatalogs(args) is UserCatalog user ? PatchDiagram.Analyze(bytes, user) : null;
+    Read(rawPath) is byte[] bytes && UserCatalogs(args) is UserCatalog user && Colors(args) is ColorConvention colors ? PatchDiagram.Analyze(bytes, user, colors) : null;
+
+// --colors=auto|follow|ignore: whether cable colors type the cables (auto: unless the patch plainly doesn't follow the convention).
+static ColorConvention? Colors(string[] args)
+{
+    string? value = args.LastOrDefault(a => a.StartsWith("--colors=", StringComparison.Ordinal))?["--colors=".Length..];
+    if (value is null)
+    {
+        return ColorConvention.Auto;
+    }
+    if (Enum.TryParse(value, ignoreCase: true, out ColorConvention colors) && Enum.IsDefined(colors) && !int.TryParse(value, out _))
+    {
+        return colors;
+    }
+    Console.Error.WriteLine($"Unknown --colors value \"{value}\" (auto, follow, ignore)");
+    return null;
+}
 
 // --catalog my-modules.json, repeatable: the user's own module descriptions, later files winning.
 static UserCatalog? UserCatalogs(string[] args)
@@ -188,12 +204,12 @@ static void PrintUsage()
 {
     Console.Error.WriteLine($"modpatch {ProductVersion.Display}");
     Console.Error.WriteLine("Usage:");
-    Console.Error.WriteLine("  modpatch info <patch.vcv>");
+    Console.Error.WriteLine("  modpatch info <patch.vcv> [--colors=auto|follow|ignore]");
     Console.Error.WriteLine("    (format, Rack or Cardinal origin, modules by band, voices, groups, typed cables, diagnostics)");
     Console.Error.WriteLine($"  {ConvertCommand.Usage}");
     Console.Error.WriteLine("    (direction from the detected origin unless --to; output next to the input, e.g. Patch.rack.vcv)");
     Console.Error.WriteLine("  modpatch diagram <patch.vcv> [-f html|svg|dot|mmd|json] [-o <output file>] [--unfold all|<group,...>]");
-    Console.Error.WriteLine("                   [--scopes[=badge|modules]] [--functions] [--no-ports] [--no-links]");
+    Console.Error.WriteLine("                   [--scopes[=badge|modules]] [--functions] [--no-ports] [--no-links] [--colors=auto|follow|ignore]");
     Console.Error.WriteLine("    (default: folded overview; group keys are listed by \"info\")");
     Console.Error.WriteLine("  modpatch catalog build --src <Cardinal/plugins> [--src <more plugins>…] [--out catalog/ports.json] [--report catalog/scan-report.txt]");
     Console.Error.WriteLine("  modpatch catalog scan --src <plugin folder or .zip> [--out my-modules.json]   (a user catalog, for --catalog)");

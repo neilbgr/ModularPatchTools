@@ -40,14 +40,18 @@ public sealed class SignalClassifier
     /// <summary>Whether this cable color is part of the palette (then it decides the signal type).</summary>
     public bool KnowsColor(string? color) => color is not null && palette.ContainsKey(color);
 
+    /// <summary>What this cable color stands for in the palette (null when it isn't part of it).</summary>
+    public SignalType? ColorType(string? color) => color is not null && palette.TryGetValue(color, out SignalType type) ? type : null;
+
     /// <param name="toTakes">
     /// What the receiving module's inputs take, from what it is, when the input's name doesn't say: a logic module's
     /// inputs take gates, an envelope follower's takes audio, a sample and hold's takes CV (see <see cref="InputsOf"/>).
     /// </param>
-    public (SignalType Type, string? Mismatch) Classify(string? color, string fromPort, string toPort, Role fromRole, Role toRole, SignalType? toTakes = null)
+    /// <param name="fromGives">What the output carries when its module says so better than its name (an Atomic SEQ stepping triggers).</param>
+    public (SignalType Type, string? Mismatch) Classify(string? color, string fromPort, string toPort, Role fromRole, Role toRole, SignalType? toTakes = null, SignalType? fromGives = null)
     {
         SignalType? byColor = color is not null && palette.TryGetValue(color, out SignalType t) ? t : null;
-        SignalType? byFromPort = FromPortName(fromPort);
+        SignalType? byFromPort = fromGives ?? FromPortName(fromPort);
         SignalType? byToPort = FromPortName(toPort);
 
         // A source's plain output (no CV/gate/pitch in its name) patched into a processor or a mixer is its audio,
@@ -112,6 +116,36 @@ public sealed class SignalClassifier
             return SignalType.Gate;
         }
         return Has("Envelope follower") ? SignalType.Audio : Has("Sample and hold") ? SignalType.Cv : null;
+    }
+
+    /// <summary>
+    /// What a cable is by its ports and the modules' roles alone, when they say it clearly; null when only a color could
+    /// tell. Checks whether a patch's colors follow the convention at all: an output named Gate, a V/Oct input, a sound
+    /// going from a source or a processor into a processor, a mixer or an audio interface.
+    /// </summary>
+    public static SignalType? Evidence(string fromPort, string toPort, Role fromRole, Role toRole, SignalType? fromGives = null)
+    {
+        if ((fromGives ?? FromPortName(fromPort)) is SignalType fromType)
+        {
+            return fromType;
+        }
+        // A pitch input says it before a CV-named output does: a sequencer's CV row into a V/Oct carries pitch.
+        SignalType? toType = FromPortName(toPort);
+        if (toType == SignalType.Pitch)
+        {
+            return toType;
+        }
+        if (HasWord(fromPort, expressionWords) || IsCvName(fromPort))
+        {
+            return SignalType.Cv;
+        }
+        if (toType is not null)
+        {
+            return toType;
+        }
+        bool soundFrom = fromRole is Role.Source or Role.Modifier or Role.Effect or Role.Mixer;
+        bool soundTo = toRole is Role.Modifier or Role.Effect or Role.Mixer or Role.Io;
+        return soundFrom && soundTo && !HasWord(toPort, modulationInputWords) ? SignalType.Audio : null;
     }
 
     /// <summary>A switch's control input (clock, reset, select…), as opposed to a signal it routes.</summary>

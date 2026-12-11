@@ -30,7 +30,7 @@ catalog:
 # commit below), of the modules ports.json lacks (closed-source plugins…), and catalog/library-plugins.json: the
 # plugins the Library publishes (others get no Library link), and catalog/library-roles.json: roles read from the
 # modules' descriptions when their tags say nothing ("Utility"). Run it after `make catalog`.
-LIBRARY_COMMIT := 9c4e6ffe2629d2afdb5b5b0dce838eeac661d783
+LIBRARY_COMMIT := 48c088ba5367d63e3d3d3d02168aad141739d535
 library-catalog:
 	scripts/fetch-library-manifests.sh $(LIBRARY_COMMIT)
 	dotnet run --project $(CLI) -- catalog library --manifests out/vcv-library/manifests --out catalog/library.json

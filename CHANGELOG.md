@@ -5,6 +5,22 @@ made; on release, the section is renamed to the version and becomes the GitHub r
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-11
+
+### Added
+
+- Atomic rigs: Atomic modules bonded edge to edge are one box per rig side, titled by their members (`CLK · CV×4 · SEQ`), shown even without a cable, with a role from what they hold (sequencer, LFO or envelope, oscillator, waveshaper, mixer…). A SEQ's output is typed from the block it steps (triggers, notes, chords, curves, a sound), CLK's jacks are renamed in its Hz variant, and cables between members stay inside the box. Rig files (`.vcvs`) open in the web app.
+- Patches keeping Rack's or Cardinal's default cable colors are recognized: when most cables whose ports say what they carry disagree with their color, the colors are ignored and a diagnostic says so. "Cable colors" option in the web app, `--colors=auto|follow|ignore` on the command line.
+- Port names for about 900 more modules (3,348 with ports, up from 2,524): the VCV Library plugins the catalog lacked, ranked by GitHub stars (the Library shows no download counts), from 5 stars up, among them Atomic, RJModules, monome, LunettaModula, TheXOR, Autodafe and the 4ms packs; plus Tessera and Wireworks, now in the neilbgr Cardinal edition.
+- Newer versions of plugins Cardinal bundles an older copy of (Stoermelder PackOne, Bidoo, voxglitch, Befaco, JW-Modules, Venom, CVfunk, forsitan…): their recent modules are now known.
+- Library names and tags refreshed to the VCV Library of 2026-12-09.
+
+### Fixed
+
+- The catalog keeps the ports of modules a newer plugin version dropped (Bidoo MU and dFUZE, Impromptu Semi-Modular Synth): patches still use them.
+- The source scan no longer stops on an enum entry with a negative value (`NO_INPUT = -1`).
+
+
 ## [1.5.0] - 2026-11-09
 
 ### Fixed
@@ -170,7 +186,8 @@ First release.
 - **Convert**: patches between VCV Rack and Cardinal, with warnings for modules official Cardinal doesn't load.
 - Web app (Blazor WebAssembly, runs in the browser) and `vcvpatch` command line for Linux, Windows and macOS.
 
-[Unreleased]: https://github.com/neilbgr/ModularPatchTools/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/neilbgr/ModularPatchTools/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/neilbgr/ModularPatchTools/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/neilbgr/ModularPatchTools/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/neilbgr/ModularPatchTools/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/neilbgr/ModularPatchTools/compare/v1.3.1...v1.4.0

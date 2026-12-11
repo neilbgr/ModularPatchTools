@@ -1,4 +1,5 @@
-﻿using ModularPatchTools.Diagram.Layout;
+﻿using ModularPatchTools.Diagram.Analysis;
+using ModularPatchTools.Diagram.Layout;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -24,6 +25,9 @@ public static class StoredState
 
         /// <summary>Whether Cardinal can load each module (Info tab, module sheet). On by default; Rack-only users may turn it off.</summary>
         public bool CardinalSupport { get; init; } = true;
+
+        /// <summary>Whether cable colors type the cables: by default, unless the patch plainly doesn't follow the convention.</summary>
+        public ColorConvention Colors { get; init; } = ColorConvention.Auto;
     }
 
     /// <summary>
@@ -50,6 +54,10 @@ public static class StoredState
             && view.TryGetInt32(out int number) && Enum.IsDefined((MonitorView)number)
             ? (MonitorView)number
             : Options.Default.Monitors;
+        ColorConvention colors = root.TryGetProperty(nameof(Options.Colors), out JsonElement convention) && convention.ValueKind == JsonValueKind.Number
+            && convention.TryGetInt32(out int chosen) && Enum.IsDefined((ColorConvention)chosen)
+            ? (ColorConvention)chosen
+            : Options.Default.Colors;
         return new Options(
             hidden,
             Flag(nameof(Options.ShowIntents), Options.Default.ShowIntents),
@@ -59,6 +67,7 @@ public static class StoredState
             monitors)
         {
             CardinalSupport = Flag(nameof(Options.CardinalSupport), Options.Default.CardinalSupport),
+            Colors = colors,
         };
     }
 
@@ -72,6 +81,7 @@ public static class StoredState
         options.LibraryLinks,
         options.Monitors,
         options.CardinalSupport,
+        options.Colors,
     });
 
     /// <summary>

@@ -874,4 +874,23 @@ public class AnalyzerTests
         Assert.Equal(new[] { "Voice 1", "voice-2" }, VoiceLanes(new HashSet<string> { "voice-2" }));
     }
 
+    [Fact]
+    public void PatchKeepingDefaultColorsIsTypedByItsPorts()
+    {
+        // Atomic1 kept Cardinal's rotating colors: a red SEQ → V/Oct cable, a blue VCA → audio interface one.
+        byte[] bytes = File.ReadAllBytes(Fixtures.Path("Atomic1.vcv"));
+        PatchAnalysis patch = PatchDiagram.Analyze(bytes, null);
+
+        Assert.Equal(SignalType.Pitch, patch.Cables.Single(c => c.ToPort == "1V/octave pitch").Signal);
+        Assert.Equal(SignalType.Audio, patch.Cables.Single(c => c.ToPort == "Left").Signal);
+        Assert.Contains(patch.Diagnostics, d => d.StartsWith("Cable colors don't follow the signal convention (3 of the 3", StringComparison.Ordinal));
+
+        // Forced, the colors win again; ignored on request, the ports type the cables without a word. A patch that follows
+        // the convention (AmbientJam) keeps its colors.
+        Assert.Equal(SignalType.Audio, PatchDiagram.Analyze(bytes, null, ColorConvention.Follow).Cables.Single(c => c.ToPort == "1V/octave pitch").Signal);
+        Assert.DoesNotContain(analysis.Diagnostics, d => d.StartsWith("Cable colors", StringComparison.Ordinal));
+        PatchAnalysis ignored = PatchDiagram.Analyze(bytes, null, ColorConvention.Ignore);
+        Assert.Equal(SignalType.Pitch, ignored.Cables.Single(c => c.ToPort == "1V/octave pitch").Signal);
+        Assert.DoesNotContain(ignored.Diagnostics, d => d.StartsWith("Cable colors", StringComparison.Ordinal));
+    }
 }

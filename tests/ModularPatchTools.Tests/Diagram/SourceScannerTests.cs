@@ -54,6 +54,23 @@ public class SourceScannerTests
     }
 
     [Fact]
+    public void NegativeEnumSentinelIsNotAPort()
+    {
+        string manifest = """{ "slug": "Demo", "modules": [ { "slug": "Pit" } ] }""";
+        string source = """
+            struct Pit : Module {
+                enum InputIds { NO_INPUT = -1, POLY_INPUT, NUM_INPUTS };
+                enum OutputIds { OUT_OUTPUT, NUM_OUTPUTS };
+            };
+            Model* modelPit = createModel<Pit, PitWidget>("Pit");
+            """;
+
+        ScanResult result = SourceScanner.ScanPlugin(manifest, new[] { new SourceFile("Pit.cpp", source) });
+
+        Assert.Equal(new[] { "Poly" }, result.Modules["Demo/Pit"].Inputs);
+    }
+
+    [Fact]
     public void ScansPluginWithConfiguredAndHumanizedNames()
     {
         string manifest = """

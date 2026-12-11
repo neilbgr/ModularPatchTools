@@ -686,6 +686,7 @@ public static class LayeredLayout
                 AnalyzedModule m = analysis.Module(id);
                 (int mc, double my) = placement.Positions[ModuleKey(id)];
                 string origin = m.InsertOf is long host ? $"insert of {analysis.Module(host).Title}"
+                    : m.Rig is AtomicSide rig ? rig.Description
                     : m.Expanders.Count > 0 ? $"{m.Plugin} + {string.Join(", ", m.Expanders)}" : m.Plugin;
                 // "MIDI" or "UTILITY" would say less than the module's own name: those keep it.
                 bool byFunction = functionNames && m.Function is not (Core.Catalog.ModuleFunction.Midi or Core.Catalog.ModuleFunction.Audio or Core.Catalog.ModuleFunction.Utility);
@@ -790,6 +791,11 @@ public static class LayeredLayout
         if (module.Expanders.Count > 0)
         {
             lines.Add($"with expanders: {string.Join(", ", module.Expanders)}");
+        }
+        if (module.Rig is AtomicSide rig)
+        {
+            lines.Add($"bonded, left to right: {string.Join(", ", rig.Members.Select(m => rig.Labels[m.Id]))}");
+            lines.AddRange(analysis.InsideCables.Where(c => c.Cable.From.ModuleId == module.Module.Id).Select(c => $"inside {c.FromPort} → {c.ToPort}"));
         }
         lines.AddRange(cablesTo[module.Module.Id].Select(c => $"in  {c.ToPort} ← {analysis.Module(c.Cable.From.ModuleId).Title}"));
         lines.AddRange(cablesFrom[module.Module.Id].Select(c => $"out {c.FromPort} → {analysis.Module(c.Cable.To.ModuleId).Title}"));

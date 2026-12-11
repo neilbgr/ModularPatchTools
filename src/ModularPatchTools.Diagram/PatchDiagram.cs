@@ -28,9 +28,10 @@ public static class PatchDiagram
     public static PatchAnalysis Analyze(PatchArchive archive) => analyzer.Value.Analyze(PatchReader.Parse(archive.Root));
 
     /// <summary>With the user's own module descriptions on top of the embedded catalog.</summary>
-    public static PatchAnalysis Analyze(byte[] patchBytes, UserCatalog? user) => PatchAnalyzer.Create(user).Analyze(PatchReader.Read(patchBytes));
+    /// <param name="colors">Whether cable colors type the cables (see <see cref="ColorConvention"/>).</param>
+    public static PatchAnalysis Analyze(byte[] patchBytes, UserCatalog? user, ColorConvention colors = ColorConvention.Auto) => PatchAnalyzer.Create(user).Analyze(PatchReader.Read(patchBytes), colors);
 
-    public static PatchAnalysis Analyze(PatchArchive archive, UserCatalog? user) => PatchAnalyzer.Create(user).Analyze(PatchReader.Parse(archive.Root));
+    public static PatchAnalysis Analyze(PatchArchive archive, UserCatalog? user, ColorConvention colors = ColorConvention.Auto) => PatchAnalyzer.Create(user).Analyze(PatchReader.Parse(archive.Root), colors);
 
     /// <param name="unfolded">Groups to show in detail (see <see cref="GroupKeys"/>); none by default: the overview.</param>
     /// <param name="monitors">How to show scopes and displays (hidden by default).</param>

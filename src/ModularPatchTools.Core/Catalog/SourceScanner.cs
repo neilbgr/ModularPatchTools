@@ -890,6 +890,8 @@ public static partial class SourceScanner
 
     private static void Fill(List<string> ports, List<(string Id, int Index, string Fallback)>? entries, Dictionary<string, string> names)
     {
+        // A negative entry ("NO_INPUT = -1") is a sentinel, not a port.
+        entries = entries?.Where(e => e.Index >= 0).ToList();
         if (entries is null || entries.Count == 0)
         {
             return;

@@ -1,3 +1,62 @@
-Fundamental: older copy in Fundamental skipped, Fundamental is newer
-mscHack: older copy in mscHack skipped, mschack-VCV-Rack-Plugins is newer
+Autinn: 2.6.30 in ../Cardinal/plugins/Autinn skipped, 2.6.40 in out/extra-plugins/Autinn is newer
+Befaco: 2.9.0 in ../Cardinal/plugins/Befaco skipped, 2.12.0 in out/extra-plugins/Befaco is newer
+Bidoo: 2.1.1 in ../Cardinal/plugins/Bidoo skipped, 2.7.16 in out/extra-plugins/Bidoo is newer
+CVfunk: 2.0.24 in ../Cardinal/plugins/CVfunk skipped, 2.0.55 in out/extra-plugins/CVfunk is newer
+computerscare: 2.1.0 in ../Cardinal/plugins/Computerscare skipped, 2.4.2 in out/extra-plugins/computerscare is newer
+FehlerFabrik-Suite: 2.0.2 in ../Cardinal/plugins/FehlerFabrik skipped, 2.1.0 in out/extra-plugins/FehlerFabrik-Suite is newer
+Fundamental: 2.1.0 in ../Cardinal/plugins/Fundamental skipped, 2.6.4 in out/extra-plugins/Fundamental is newer
+HetrickCV: 2.5.3 in ../Cardinal/plugins/HetrickCV skipped, 2.5.4 in out/extra-plugins/HetrickCV is newer
+ImpromptuModular: 2.1.0 in ../Cardinal/plugins/ImpromptuModular skipped, 2.5.0 in out/extra-plugins/ImpromptuModular is newer
+JW-Modules: 2.0.33 in ../Cardinal/plugins/JW-Modules skipped, 2.0.46 in out/extra-plugins/JW-Modules is newer
+LilacLoop: 2.0.0 in ../Cardinal/plugins/LilacLoop skipped, 2.1.6 in out/extra-plugins/LilacLoop is newer
+MockbaModular: 2.0.1 in ../Cardinal/plugins/MockbaModular skipped, 2.0.2 in out/extra-plugins/MockbaModular is newer
+SignalFunctionSet: 2.18.1 in ../Cardinal/plugins/SignalFunctionSet-VCV-Rack skipped, 2.27.2 in out/extra-plugins/SignalFunctionSet is newer
+Venom: 2.14.5 in ../Cardinal/plugins/Venom skipped, 2.17.6 in out/extra-plugins/Venom is newer
+forsitan: 2.1.0 in ../Cardinal/plugins/forsitan-modulare skipped, 2.17.4 in out/extra-plugins/forsitan is newer
+kocmoc: 2.0.8 in ../Cardinal/plugins/kocmoc skipped, 2.1.0 in out/extra-plugins/kocmoc is newer
+mscHack: 1.0.2 in ../Cardinal/plugins/mscHack skipped, 2.0.0 in ../Cardinal/plugins/mschack-VCV-Rack-Plugins is newer
+NonlinearCircuits: 2.3.2 in ../Cardinal/plugins/nonlinearcircuits skipped, 2.4.0 in out/extra-plugins/NonlinearCircuits is newer
+Stoermelder-P1: 2.0 in ../Cardinal/plugins/stoermelder-packone skipped, 2.7.0 in out/extra-plugins/Stoermelder-P1 is newer
+voxglitch: 2.29.0 in ../Cardinal/plugins/voxglitch skipped, 2.49.0 in out/extra-plugins/voxglitch is newer
+4ms-XOXDrums/Clave: no createModel<...>("Clave") registration found
+4ms-XOXDrums/Cowbell: no createModel<...>("Cowbell") registration found
+4ms-XOXDrums/Accent: no createModel<...>("Accent") registration found
+4ms-XOXDrums/Clap: no createModel<...>("Clap") registration found
+4ms-XOXDrums/Congabongo: no createModel<...>("Congabongo") registration found
+4ms-XOXDrums/HiHat: no createModel<...>("HiHat") registration found
+4ms-XOXDrums/Maraca: no createModel<...>("Maraca") registration found
+4ms-XOXDrums/Rimshot: no createModel<...>("Rimshot") registration found
+4ms-XOXDrums/Kick: no createModel<...>("Kick") registration found
+4ms-XOXDrums/Snare: no createModel<...>("Snare") registration found
+4ms-XOXDrums/Tom: no createModel<...>("Tom") registration found
+4ms-XOXDrums/Duck: no createModel<...>("Duck") registration found
+Airwin2Rack/Airwin2Rack: no createModel<...>("Airwin2Rack") registration found
+Atomic: 2.0.9 in out/extra-plugins/Atomic skipped, 2.0.9 in ../Cardinal/plugins/Atomic is newer
+CaptainsSounds/Blank901: struct 'Blank901' has no resolvable InputIds/OutputIds enum
+CaptainsSounds/Blank902: struct 'Blank902' has no resolvable InputIds/OutputIds enum
+CaptainsSounds/Blank904: struct 'Blank904' has no resolvable InputIds/OutputIds enum
+CaptainsSounds/Blank908: struct 'Blank908' has no resolvable InputIds/OutputIds enum
+CaptainsSounds/IMO: struct 'IMO' has no resolvable InputIds/OutputIds enum
+CaptainsSounds/MIO: struct 'MIO' has no resolvable InputIds/OutputIds enum
+LifeFormModular: 1.1 in out/extra-plugins/LifeFormModular skipped, 2.1 in ../Cardinal/plugins/LifeFormModular is newer
+MicMusic/Seven: struct 'Adder' has no resolvable InputIds/OutputIds enum
+MicMusic/Cuter: struct 'Distortion' has no resolvable InputIds/OutputIds enum
+OuroborosModules/MetaModule: no createModel<...>("MetaModule") registration found
+OuroborosModules/CableColorModule: no createModel<...>("CableColorModule") registration found
+OuroborosModules/StereoVCAModule: no createModel<...>("StereoVCAModule") registration found
+OuroborosModules/BernoulliGates: no createModel<...>("BernoulliGates") registration found
+OuroborosModules/Median: no createModel<...>("Median") registration found
+OuroborosModules/Junction: no createModel<...>("Junction") registration found
+OuroborosModules/Branch: no createModel<...>("Branch") registration found
+OuroborosModules/Automata: no createModel<...>("Automata") registration found
+OuroborosModules/PhaseDistortion: no createModel<...>("PhaseDistortion") registration found
+OuroborosModules/ResetHelper: no createModel<...>("ResetHelper") registration found
+OuroborosModules/Conductor: no createModel<...>("Conductor") registration found
+OuroborosModules/ConductorExternal: no createModel<...>("ConductorExternal") registration found
+OuroborosModules/ConductorGrid: no createModel<...>("ConductorGrid") registration found
+SurgeXTRack: 2.2 in out/extra-plugins/SurgeRack skipped, 2.2 in ../Cardinal/plugins/surgext is newer
+Tessera: 2.1.1 in out/extra-plugins/Tessera skipped, 2.1.1 in ../Cardinal/plugins/Tessera is newer
+Wireworks: 2.0.0 in out/extra-plugins/Wireworks skipped, 2.0.0 in ../Cardinal/plugins/Wireworks is newer
+Bidoo: MU, dFUZE not in the newest sources, kept from the previous catalog
 CountModula: no sources found, 138 modules kept from the previous catalog
+ImpromptuModular: Semi-ModularSynth not in the newest sources, kept from the previous catalog

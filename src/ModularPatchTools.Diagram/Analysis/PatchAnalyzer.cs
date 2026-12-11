@@ -40,17 +40,28 @@ public sealed class PatchAnalyzer
         ? CreateDefault()
         : new PatchAnalyzer(embedded.Value.Ports.MergedWith(user.Ports), embedded.Value.Roles.MergedWith(user.Roles), userDefined: user.Modules.Keys.ToHashSet(StringComparer.Ordinal));
 
-    public PatchAnalysis Analyze(PatchDocument saved)
+    /// <param name="colors">Whether cable colors type the cables (by default, unless the patch plainly doesn't follow the convention).</param>
+    public PatchAnalysis Analyze(PatchDocument saved, ColorConvention colors = ColorConvention.Auto)
     {
         // Bays and other cable-less links are analyzed as the direct cables they stand for; the saved patch is kept for display.
         PatchDocument patch = WirelessLinks.Bypass(saved);
         List<string> diagnostics = new List<string>();
+        bool PhaseCabled(PatchModule member) => AtomicRigs.PhaseCabled(patch, member);
         Dictionary<long, PatchModule> byId = ById(patch.Modules);
         Dictionary<long, long> baseOf = ExpanderChains.BaseOf(patch.Modules, ports);
+        // Atomic rigs: every side (a lone module included) says what its outputs carry; a side of several modules is one box.
+        IReadOnlyList<AtomicSide> sides = AtomicRigs.Sides(patch.Modules);
+        Dictionary<long, AtomicSide> sideOf = sides.SelectMany(s => s.Members.Select(m => (m.Id, Side: s))).ToDictionary(p => p.Id, p => p.Side);
+        Dictionary<long, AtomicSide> rigOf = sideOf.Where(kv => kv.Value.Members.Count > 1).ToDictionary(kv => kv.Key, kv => kv.Value);
+        foreach ((long member, AtomicSide side) in rigOf.Where(kv => kv.Key != kv.Value.BaseId))
+        {
+            baseOf[member] = side.BaseId;
+        }
         HashSet<long> cabled = patch.Cables.SelectMany(c => new[] { c.From.ModuleId, c.To.ModuleId }).Where(byId.ContainsKey)
             .Select(id => baseOf.GetValueOrDefault(id, id)).ToHashSet();
-        List<PatchModule> shown = patch.Modules.Where(m => cabled.Contains(m.Id)).ToList();
-        Dictionary<long, string> titles = Titles(shown);
+        // A rig side works with no cable at all (a step sequencer playing to its own faders): shown all the same.
+        List<PatchModule> shown = patch.Modules.Where(m => cabled.Contains(m.Id) || rigOf.TryGetValue(m.Id, out AtomicSide? side) && side.BaseId == m.Id).ToList();
+        Dictionary<long, string> titles = Titles(shown, rigOf);
 
         Dictionary<long, Role> roleById = new Dictionary<long, Role>();
         SortedSet<string> missingPortNames = new SortedSet<string>(StringComparer.Ordinal);
@@ -58,7 +69,9 @@ public sealed class PatchAnalyzer
         foreach (PatchModule module in shown)
         {
             ModuleInfo info = ports.Get(module.Plugin, module.Model);
-            (Role role, RoleSource roleSource) = roles.ResolveWithSource(module.Plugin, module.Model, info);
+            (Role role, RoleSource roleSource) = rigOf.TryGetValue(module.Id, out AtomicSide? rig)
+                ? (AtomicRigs.RoleOf(rig, PhaseCabled), RoleSource.Explicit)
+                : roles.ResolveWithSource(module.Plugin, module.Model, info);
             bool guessed = roleSource >= RoleSource.Description;
             roleById[module.Id] = role;
 
@@ -88,7 +101,8 @@ public sealed class PatchAnalyzer
             }
         }
 
-        List<AnalyzedCable> cables = TypeCables(patch, byId, baseOf, titles, roleById, diagnostics);
+        List<AnalyzedCable> inside = new List<AnalyzedCable>();
+        List<AnalyzedCable> cables = TypeCables(patch, byId, baseOf, titles, roleById, diagnostics, colors, sideOf, rigOf, inside);
         ResolveContextualRoles(shown, cables, roleById);
 
         // Host modules that send audio into the patch act as audio sources (external audio in).
@@ -142,9 +156,10 @@ public sealed class PatchAnalyzer
             Band band = voice is not null ? Band.Voice : BandFor(placedAs, roleById[placedAs], cables);
             modules.Add(new AnalyzedModule(module, titles[module.Id], module.Plugin, roleById[module.Id], band, voice, host)
             {
-                Expanders = baseOf.Where(kv => kv.Value == module.Id).Select(kv => ExpanderName(byId[kv.Key])).ToList(),
+                Expanders = baseOf.Where(kv => kv.Value == module.Id && !rigOf.ContainsKey(kv.Key)).Select(kv => ExpanderName(byId[kv.Key])).ToList(),
                 Function = ModuleFunctions.Of(roleById[module.Id], ports.Get(module.Plugin, module.Model).Tags, module.Model, ports.Get(module.Plugin, module.Model).Name),
                 UserDefined = userDefined.Contains(module.CatalogKey),
+                Rig = rigOf.GetValueOrDefault(module.Id),
             });
         }
 
@@ -159,7 +174,7 @@ public sealed class PatchAnalyzer
         List<long> order = shown.Select(m => m.Id).ToList();
         loops = loops.Concat(order.Where(selfPatched.Contains).Select(id => new List<long> { id }))
             .OrderBy(loop => order.IndexOf(loop[0])).ThenByDescending(loop => loop.Count).ToList();
-        return new PatchAnalysis(saved, modules, cables, voices, diagnostics) { Loops = loops, MissingPortNames = missingPortNames.ToList(), Uncatalogued = uncatalogued.Values.ToList() };
+        return new PatchAnalysis(saved, modules, cables, voices, diagnostics) { Loops = loops, MissingPortNames = missingPortNames.ToList(), Uncatalogued = uncatalogued.Values.ToList(), InsideCables = inside };
     }
 
     /// <summary>
@@ -179,26 +194,42 @@ public sealed class PatchAnalyzer
         return byId;
     }
 
-    private string OutputName(PatchModule module, int index) => PortLabels.Name(module, index, ports.OutputName(module.Plugin, module.Model, index), input: false);
+    private string OutputName(PatchModule module, int index) =>
+        AtomicRigs.Name(module, index, PortLabels.Name(module, index, ports.OutputName(module.Plugin, module.Model, index), input: false), input: false);
 
-    private string InputName(PatchModule module, int index) => PortLabels.Name(module, index, ports.InputName(module.Plugin, module.Model, index), input: true);
+    private string InputName(PatchModule module, int index) =>
+        AtomicRigs.Name(module, index, PortLabels.Name(module, index, ports.InputName(module.Plugin, module.Model, index), input: true), input: true);
 
-    private List<AnalyzedCable> TypeCables(PatchDocument patch, Dictionary<long, PatchModule> byId, Dictionary<long, long> baseOf, Dictionary<long, string> titles, Dictionary<long, Role> roleById, List<string> diagnostics)
+    private List<AnalyzedCable> TypeCables(PatchDocument patch, Dictionary<long, PatchModule> byId, Dictionary<long, long> baseOf, Dictionary<long, string> titles, Dictionary<long, Role> roleById, List<string> diagnostics, ColorConvention colors,
+        Dictionary<long, AtomicSide> sideOf, Dictionary<long, AtomicSide> rigOf, List<AnalyzedCable> inside)
     {
+        string PortOn(PatchModule module, string port) => rigOf.TryGetValue(module.Id, out AtomicSide? rig) ? $"{rig.Labels[module.Id]} › {port}" : this.PortOn(module, port, baseOf);
+        SignalType? Gives(PortRef output) => sideOf.TryGetValue(output.ModuleId, out AtomicSide? side) ? AtomicRigs.Gives(side, byId[output.ModuleId], output.PortId, m => AtomicRigs.PhaseCabled(patch, m)) : null;
+        List<PatchCable> kept = patch.Cables.Where(c => byId.ContainsKey(c.From.ModuleId) && byId.ContainsKey(c.To.ModuleId)).ToList();
+        // The signal is typed from what the port is, not from what its controller usually does.
+        string TypedFromPort(PatchCable c) => PortOn(byId[c.From.ModuleId], MidiLearn.Name(byId[c.From.ModuleId], c.From.PortId, OutputName(byId[c.From.ModuleId], c.From.PortId), meaning: false));
+        string ToPort(PatchCable c) => PortOn(byId[c.To.ModuleId], MidiLearn.Name(byId[c.To.ModuleId], c.To.PortId, InputName(byId[c.To.ModuleId], c.To.PortId)));
+        Role RoleOf(long moduleId) => roleById[baseOf.GetValueOrDefault(moduleId, moduleId)];
+        bool useColors = colors switch
+        {
+            ColorConvention.Follow => true,
+            ColorConvention.Ignore => false,
+            _ => ColorsFollowConvention(kept.Select(c => (c.Color, TypedFromPort(c), ToPort(c), RoleOf(c.From.ModuleId), RoleOf(c.To.ModuleId), Gives(c.From))), diagnostics),
+        };
+
         List<AnalyzedCable> cables = new List<AnalyzedCable>();
         // Whether each cable's input port carries a typed label, by index in cables.
         List<bool> labeledInputs = new List<bool>();
         List<(PortRef Plugged, AnalyzedCable Cable)> plugged = new List<(PortRef, AnalyzedCable)>();
-        foreach (PatchCable original in patch.Cables.Where(c => byId.ContainsKey(c.From.ModuleId) && byId.ContainsKey(c.To.ModuleId)))
+        foreach (PatchCable original in kept)
         {
             // Ports are named on the module they're on (an expander's prefixed with its name), the cable then attaches to the base.
             PatchModule fromModule = byId[original.From.ModuleId];
             PatchModule toModule = byId[original.To.ModuleId];
-            string fromPort = PortOn(fromModule, MidiLearn.Name(fromModule, original.From.PortId, OutputName(fromModule, original.From.PortId)), baseOf);
-            string toPort = PortOn(toModule, MidiLearn.Name(toModule, original.To.PortId, InputName(toModule, original.To.PortId)), baseOf);
+            string fromPort = PortOn(fromModule, MidiLearn.Name(fromModule, original.From.PortId, OutputName(fromModule, original.From.PortId)));
+            string toPort = ToPort(original);
             bool labeledTo = PortLabels.IsLabeled(toModule, original.To.PortId, input: true);
-            // The signal is typed from what the port is, not from what its controller usually does.
-            string typedFromPort = PortOn(fromModule, MidiLearn.Name(fromModule, original.From.PortId, OutputName(fromModule, original.From.PortId), meaning: false), baseOf);
+            string typedFromPort = TypedFromPort(original);
             // A modulation-matrix input is shown with the knobs it moves ("Mod 1 → Pitch -3%"), but it's typed as itself.
             string typedToPort = toPort;
             PatchCable cable = original with
@@ -221,8 +252,8 @@ public sealed class PatchAnalyzer
                 }
             }
 
-            (SignalType signal, string? mismatch) = classifier.Classify(cable.Color, typedFromPort, typedToPort, roleById[from.Id], roleById[to.Id],
-                baseOf.ContainsKey(toModule.Id) ? null : SignalClassifier.InputsOf(ports.Get(to.Plugin, to.Model).Tags));
+            (SignalType signal, string? mismatch) = classifier.Classify(useColors ? cable.Color : null, typedFromPort, typedToPort, roleById[from.Id], roleById[to.Id],
+                baseOf.ContainsKey(toModule.Id) || rigOf.ContainsKey(toModule.Id) ? null : SignalClassifier.InputsOf(ports.Get(to.Plugin, to.Model).Tags), Gives(original.From));
             if (mismatch is not null)
             {
                 diagnostics.Add($"{titles[from.Id]} '{fromPort}' → {titles[to.Id]} '{toPort}': {mismatch}");
@@ -232,6 +263,12 @@ public sealed class PatchAnalyzer
                 ? IntentSuggester.SuggestMod(titles[from.Id], roleById[from.Id], routes)
                 : IntentSuggester.Suggest(signal, titles[from.Id], fromPort.Split(" › ")[^1], titles[to.Id], toPort.Split(" › ")[^1], roleById[from.Id], roleById[to.Id], labeledTo);
             AnalyzedCable analyzed = new AnalyzedCable(cable, fromPort, toPort, signal, intent) { Routes = routes };
+            // Between two members of one rig side: inside the box.
+            if (rigOf.TryGetValue(fromModule.Id, out AtomicSide? fromRig) && rigOf.GetValueOrDefault(toModule.Id) == fromRig)
+            {
+                inside.Add(analyzed);
+                continue;
+            }
             cables.Add(analyzed);
             labeledInputs.Add(labeledTo);
             plugged.Add((original.To, analyzed));
@@ -254,7 +291,7 @@ public sealed class PatchAnalyzer
                 AnalyzedCable cable = cables[i];
                 long from = cable.Cable.From.ModuleId;
                 // The 1V/octave input is told by its own name, not by a modulation matrix's routes shown in its place.
-                if (!passing.Contains(from) || classifier.KnowsColor(cable.Cable.Color)
+                if (!passing.Contains(from) || useColors && classifier.KnowsColor(cable.Cable.Color)
                     || roleById[from] == Role.Router && cable.Routes.Count == 0 && SignalClassifier.FromPortName(cable.ToPort) == SignalType.Pitch)
                 {
                     continue;
@@ -279,6 +316,33 @@ public sealed class PatchAnalyzer
             diagnostics.Add($"{titles[first.Cable.To.ModuleId]} '{first.ToPort}' has {stacked.Count()} stacked cables (summed by Rack ≥ 2.5, only the first one kept by Cardinal)");
         }
         return cables;
+    }
+
+    /// <summary>
+    /// Whether the cable colors follow the convention: not when, of at least 3 cables with a palette color whose ports
+    /// say what they carry, most disagree with their color (a patch keeping Rack's or Cardinal's colors as they came).
+    /// </summary>
+    private bool ColorsFollowConvention(IEnumerable<(string? Color, string FromPort, string ToPort, Role FromRole, Role ToRole, SignalType? FromGives)> cables, List<string> diagnostics)
+    {
+        int evidenced = 0, disagreeing = 0;
+        foreach ((string? color, string fromPort, string toPort, Role fromRole, Role toRole, SignalType? fromGives) in cables)
+        {
+            if (!classifier.KnowsColor(color) || SignalClassifier.Evidence(fromPort, toPort, fromRole, toRole, fromGives) is not SignalType byPorts)
+            {
+                continue;
+            }
+            evidenced++;
+            if (classifier.ColorType(color) != byPorts)
+            {
+                disagreeing++;
+            }
+        }
+        if (evidenced >= 3 && disagreeing * 2 > evidenced)
+        {
+            diagnostics.Add($"Cable colors don't follow the signal convention ({disagreeing} of the {evidenced} cables whose ports say what they carry disagree with their color): cables typed by their ports, colors ignored");
+            return false;
+        }
+        return true;
     }
 
     /// <summary>
@@ -439,7 +503,6 @@ public sealed class PatchAnalyzer
         }
     }
 
-    /// <summary>Catalog name, or the model slug; duplicates get "#2", "#3"… in rack order.</summary>
     /// <summary>"Mix Pan" for Venom's "Mix Pan Expander": the name it adds to its base's ports.</summary>
     private string ExpanderName(PatchModule expander)
     {
@@ -451,10 +514,11 @@ public sealed class PatchAnalyzer
     private string PortOn(PatchModule module, string port, Dictionary<long, long> baseOf) =>
         baseOf.ContainsKey(module.Id) ? $"{ExpanderName(module)} › {port}" : port;
 
-    private Dictionary<long, string> Titles(IReadOnlyList<PatchModule> modules)
+    /// <summary>Catalog name, or the model slug, or an Atomic rig side's members ("CLK · CV×4 · SEQ"); duplicates get "#2", "#3"… in rack order.</summary>
+    private Dictionary<long, string> Titles(IReadOnlyList<PatchModule> modules, Dictionary<long, AtomicSide> rigOf)
     {
         Dictionary<long, string> titles = new Dictionary<long, string>();
-        foreach (IGrouping<string, PatchModule> group in modules.GroupBy(m => ports.Get(m.Plugin, m.Model).Name ?? m.Model))
+        foreach (IGrouping<string, PatchModule> group in modules.GroupBy(m => rigOf.TryGetValue(m.Id, out AtomicSide? rig) ? rig.Title : ports.Get(m.Plugin, m.Model).Name ?? m.Model))
         {
             List<PatchModule> ordered = group.OrderBy(m => m.Row).ThenBy(m => m.Column).ToList();
             for (int i = 0; i < ordered.Count; i++)

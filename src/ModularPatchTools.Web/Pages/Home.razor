@@ -103,7 +103,7 @@
                 <p class="private"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="currentColor" stroke-width="1.6" /><rect x="2.5" y="7" width="11" height="7.5" rx="1.5" fill="currentColor" /></svg>
                     <span><b>Your patch never leaves your browser.</b> It is read right here: nothing is uploaded, nothing is stored on a server.</span></p>
                 <div class="vpd-drop">
-                    <span>Drop a <code>.vcv</code> patch here, or click to choose one</span>
+                    <span>Drop a <code>.vcv</code> patch (or a <code>.vcvs</code> selection) here, or click to choose one</span>
                     <InputFile OnChange="LoadAsync" accept="@fileFilter" />
                 </div>
                 <button class="vpd-link" @onclick="@(() => LoadSampleAsync("AmbientJam"))">Open the sample patch</button>
@@ -171,6 +171,13 @@
                             <label><input type="checkbox" checked="@functionNames" @onchange="e => ToggleFunctionNames((bool)e.Value!)" /> Function names</label>
                             <label title="Whether Cardinal can load each module, in the Info tab and the module details"><input type="checkbox" checked="@cardinalSupport" @onchange="e => ToggleCardinalSupport((bool)e.Value!)" /> Cardinal compatibility</label>
                             <label title="A link to each module's VCV Library page; hover it to see the panel"><input type="checkbox" checked="@libraryLinks" @onchange="e => ToggleLibraryLinks((bool)e.Value!)" /> Library links</label>
+                            <label title="Whether cable colors say what a cable carries (red audio, yellow pitch, green CV, blue gate). Automatic: unless most cables whose ports say what they carry disagree with their color">Cable colors
+                                <select value="@colors" @onchange="e => SetColors(Enum.Parse<ColorConvention>((string)e.Value!))">
+                                    <option value="@ColorConvention.Auto">automatic</option>
+                                    <option value="@ColorConvention.Follow">type cables</option>
+                                    <option value="@ColorConvention.Ignore">ignored</option>
+                                </select>
+                            </label>
                             @* Only offered when the patch has scopes or displays: otherwise the box would do nothing. *@
                             @if (MonitorCount > 0)
                             {
@@ -379,7 +386,7 @@
         await StoreAsync(StoredState.UserCatalogKey, updated.ToJson());
         if (archive is not null)
         {
-            analysis = PatchDiagram.Analyze(archive, userCatalog);
+            analysis = PatchDiagram.Analyze(archive, userCatalog, colors);
             Relayout();
         }
     }
@@ -393,6 +400,7 @@
     private Dictionary<long, string> intents = new Dictionary<long, string>();
     private HashSet<string> unfolded = new HashSet<string>();
     private MonitorView monitors = StoredState.Options.Default.Monitors;
+    private ColorConvention colors = StoredState.Options.Default.Colors;
     private bool functionNames;
     private bool portTabs = true;
     private bool libraryLinks = true;
@@ -418,7 +426,7 @@
         userCatalog = UserCatalog.FromJson(await ReadStoredAsync(StoredState.UserCatalogKey));
         try
         {
-            fileFilter = await JS.InvokeAsync<bool>("vpdFinePointer") ? ".vcv" : null;
+            fileFilter = await JS.InvokeAsync<bool>("vpdFinePointer") ? ".vcv,.vcvs" : null;
         }
         catch (JSException)
         {
@@ -525,7 +533,7 @@
         {
             // Decompressed once, for the diagram and the Info and Convert tabs alike.
             PatchArchive read = PatchArchive.Read(bytes);
-            analysis = PatchDiagram.Analyze(read, userCatalog);
+            analysis = PatchDiagram.Analyze(read, userCatalog, colors);
             archive = read;
             patchBytes = bytes;
             this.fileName = fileName;
@@ -584,6 +592,19 @@
         monitors = view;
         selected = null;
         Relayout();
+        return SaveOptionsAsync();
+    }
+
+    private Task SetColors(ColorConvention convention)
+    {
+        colors = convention;
+        if (archive is not null)
+        {
+            // The cables' types change: the selected cable may no longer be what it was.
+            analysis = PatchDiagram.Analyze(archive, userCatalog, colors);
+            selected = null;
+            Relayout();
+        }
         return SaveOptionsAsync();
     }
 
@@ -697,7 +718,7 @@
     }
 
     private Task SaveOptionsAsync() =>
-        StoreAsync(StoredState.OptionsKey, StoredState.SerializeOptions(new StoredState.Options(hiddenLayers, showIntents, portTabs, functionNames, libraryLinks, monitors) { CardinalSupport = cardinalSupport }));
+        StoreAsync(StoredState.OptionsKey, StoredState.SerializeOptions(new StoredState.Options(hiddenLayers, showIntents, portTabs, functionNames, libraryLinks, monitors) { CardinalSupport = cardinalSupport, Colors = colors }));
 
     /// <summary>The display options remembered in this browser; whatever is damaged or from an older version, the defaults.</summary>
     private async Task LoadOptionsAsync()
@@ -710,6 +731,7 @@
         libraryLinks = options.LibraryLinks;
         monitors = options.Monitors;
         cardinalSupport = options.CardinalSupport;
+        colors = options.Colors;
     }
 
     private void Select(DiagramEdge edge)

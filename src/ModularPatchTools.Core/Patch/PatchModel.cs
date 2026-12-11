@@ -24,6 +24,9 @@ public sealed record PatchModule(long Id, string Plugin, string Model, int Colum
     /// </summary>
     public IReadOnlyList<string> Labels { get; init; } = Array.Empty<string>();
 
+    /// <summary>Bypassed in Rack (⌘-E): saved as "bypass": true.</summary>
+    public bool Bypassed { get; init; }
+
     /// <summary>Module this one receives from without a cable (data.srcId: a Venom Bay Output's source Bay Input), if any.</summary>
     public long? LinkedSourceId { get; init; }
 }

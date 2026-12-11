@@ -8,6 +8,11 @@ public class SignalClassifierTests
     private readonly SignalClassifier classifier = new SignalClassifier();
 
     [Fact]
+    public void ACvOutputIntoAPitchInputIsPitchEvidence() =>
+        // A sequencer's CV row into a V/Oct carries pitch: a yellow cable there agrees with the convention.
+        Assert.Equal(SignalType.Pitch, SignalClassifier.Evidence("CV", "V/Oct", Role.Time, Role.Source));
+
+    [Fact]
     public void ColorWinsOverDestinationPort()
     {
         // Pitch patched into an envelope's Attack input (key tracking) is still pitch.

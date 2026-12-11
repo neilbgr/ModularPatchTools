@@ -1,4 +1,5 @@
-﻿using ModularPatchTools.Diagram.Layout;
+﻿using ModularPatchTools.Diagram.Analysis;
+using ModularPatchTools.Diagram.Layout;
 using ModularPatchTools.Web;
 using System.Text;
 using System.Text.Json;
@@ -9,7 +10,7 @@ public class StoredStateTests
 {
     /// <summary>Options compared by value (the record holds a set).</summary>
     private static string Fields(StoredState.Options o) =>
-        $"{string.Join(",", o.HiddenLayers.Order())}|{o.ShowIntents}|{o.PortTabs}|{o.FunctionNames}|{o.LibraryLinks}|{o.Monitors}|{o.CardinalSupport}";
+        $"{string.Join(",", o.HiddenLayers.Order())}|{o.ShowIntents}|{o.PortTabs}|{o.FunctionNames}|{o.LibraryLinks}|{o.Monitors}|{o.CardinalSupport}|{o.Colors}";
 
     [Fact]
     public void OptionsSurviveARoundTrip()
@@ -25,7 +26,7 @@ public class StoredStateTests
         StoredState.Options read = StoredState.ParseOptions("""{"HiddenLayers":["gate"],"ShowIntents":true,"PortTabs":false,"FunctionNames":false,"LibraryLinks":true,"Monitors":1}""");
 
         // Everything but the scope view, saved when "hidden" was the default: the scope boxes, the new default, apply.
-        Assert.Equal("gate|True|False|False|True|Modules|True", Fields(read));
+        Assert.Equal("gate|True|False|False|True|Modules|True|Auto", Fields(read));
     }
 
     [Fact]
@@ -36,6 +37,15 @@ public class StoredStateTests
         Assert.True(StoredState.ParseOptions("""{"Version":2,"PortTabs":true}""").CardinalSupport);
         StoredState.Options off = StoredState.Options.Default with { CardinalSupport = false };
         Assert.False(StoredState.ParseOptions(StoredState.SerializeOptions(off)).CardinalSupport);
+    }
+
+    [Fact]
+    public void ColorConventionIsAutomaticByDefaultAndKept()
+    {
+        Assert.Equal(ColorConvention.Auto, StoredState.Options.Default.Colors);
+        StoredState.Options ignored = StoredState.Options.Default with { Colors = ColorConvention.Ignore };
+        Assert.Equal(ColorConvention.Ignore, StoredState.ParseOptions(StoredState.SerializeOptions(ignored)).Colors);
+        Assert.Equal(ColorConvention.Auto, StoredState.ParseOptions("""{"Version":2,"Colors":7}""").Colors);
     }
 
     [Fact]

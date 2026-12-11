@@ -73,20 +73,22 @@ internal static class CatalogCommand
             }
         }
 
-        // A plugin no longer in the source tree (removed from the Cardinal fork…) keeps its last scanned ports: patches
-        // made in Rack still use it.
+        // A plugin no longer in the source tree (removed from the Cardinal fork…), or a module a newer version dropped
+        // (Bidoo MU, still in Cardinal's older copy), keeps its last scanned ports: patches still use it.
         if (File.Exists(outputPath))
         {
             HashSet<string> scanned = all.Keys.Select(PluginOf).ToHashSet(StringComparer.Ordinal);
             List<IGrouping<string, KeyValuePair<string, ModuleInfo>>> kept = PortCatalog.FromJson(File.ReadAllText(outputPath)).Modules
-                .Where(kv => !scanned.Contains(PluginOf(kv.Key))).GroupBy(kv => PluginOf(kv.Key)).ToList();
+                .Where(kv => !all.ContainsKey(kv.Key)).GroupBy(kv => PluginOf(kv.Key)).ToList();
             foreach (IGrouping<string, KeyValuePair<string, ModuleInfo>> plugin in kept)
             {
                 foreach ((string key, ModuleInfo info) in plugin)
                 {
                     all[key] = info;
                 }
-                problems.Add($"{plugin.Key}: no sources found, {plugin.Count()} modules kept from the previous catalog");
+                problems.Add(scanned.Contains(plugin.Key)
+                    ? $"{plugin.Key}: {string.Join(", ", plugin.Select(kv => kv.Key[(plugin.Key.Length + 1)..]))} not in the newest sources, kept from the previous catalog"
+                    : $"{plugin.Key}: no sources found, {plugin.Count()} modules kept from the previous catalog");
             }
         }
 
