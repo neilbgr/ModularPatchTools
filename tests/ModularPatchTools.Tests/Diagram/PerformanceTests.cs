@@ -23,8 +23,8 @@ public class PerformanceTests
         watch.Stop();
 
         Assert.True(layout.Nodes.Count > 700);
-        // Generous (a few hundred milliseconds on a laptop), so a slow test machine doesn't fail it.
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"Analysis and layout took {watch.ElapsedMilliseconds} ms");
+        // Generous (about a second on a laptop, three times that on a GitHub runner), so a slow test machine doesn't fail it.
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(6), $"Analysis and layout took {watch.ElapsedMilliseconds} ms");
     }
 }
 
