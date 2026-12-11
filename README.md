@@ -163,6 +163,12 @@ Click a box (web app) to unfold it into its modules, in a lane of its own. The C
 - **Inserts and send/returns**: an effect patched into a module's insert or aux send and returning into it is drawn stacked under its host, with a side loop. It must come back into an input that takes audio: back into an oscillator, or into an FM, sync or CV input, it is feedback instead.
 - **Expanders**: an expander docked to its base (Venom mix expanders, MindMeld AuxSpander…) is part of it. Its cables attach to the base, ports prefixed with its name (`Mix Pan › Pan CV 2`).
 - **Atomic rigs**: [Atomic](https://library.vcvrack.com/Atomic) modules pushed edge to edge bond into a rig and act on each other with no cable. Each rig is one box titled by its members (`CLK · CV×4 · SEQ`), their ports prefixed with their name (`SEQ › Sequence`, `CV 2 › Value`), shown even without a cable; a GAP splits it into one box per side, and cables between members of one side stay inside its box (listed in its details). What the box is follows from what it holds: a sequencer, an LFO or envelope (SEQs stepping curves), an oscillator (a CLK in Hz clocking them), a waveshaper, a mixer… and a SEQ's output from the block it steps: triggers from TRGs, notes from CVs under a QNT or from QNTs. Rig files (`.vcvs`) open as patches.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/atomic-rig-dark.png">
+  <img alt="An Atomic rig, CLK · CV×4 · SEQ, as one sequencer box: its clock gates an envelope and its sequence plays the VCO's pitch; under the diagram, a note that the patch's default cable colors were ignored" src="docs/screenshots/atomic-rig-light.png">
+</picture>
+
 - **Wireless links**: Venom's Bay Output and Bay Norm carry what their source Bay Input receives, with no cable between them. Each of their cables is drawn from the module feeding the Bay Input, so the bays themselves drop out of the diagram.
 - **Feedback loops**: cross-modulation and feedback are drawn turning back to their target with a dash-dot line (scope links are plain dashes), and hinted on folded boxes. A module patched into itself (an output back into its own FM or feedback input) gets the same loop, kept tight around it: from its lowest output, just under its box, into its lowest input. The **Info** tab lists every loop.
 
