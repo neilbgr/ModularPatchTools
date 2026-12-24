@@ -21,10 +21,11 @@ internal sealed class AudioTopology
     public List<List<long>> Voices { get; } = new List<List<long>>();
 
     /// <param name="pitchOrigin">Output port a source's notes come from (see <see cref="PatchAnalyzer"/>), null when it plays no notes.</param>
-    public AudioTopology(IReadOnlyList<long> rackOrder, IReadOnlyList<AnalyzedCable> cables, IReadOnlyDictionary<long, Role> roleById, Func<long, PortRef?> pitchOrigin)
+    /// <param name="consoles">Mixers of a whole song (Tessera's Roll): where voices end, whatever they play, and whose inputs all take sound.</param>
+    public AudioTopology(IReadOnlyList<long> rackOrder, IReadOnlyList<AnalyzedCable> cables, IReadOnlyDictionary<long, Role> roleById, Func<long, PortRef?> pitchOrigin, IReadOnlySet<long> consoles)
     {
         List<AnalyzedCable> audio = cables.Where(c => c.Signal == SignalType.Audio && c.Cable.From.ModuleId != c.Cable.To.ModuleId).ToList();
-        FindInserts(audio, roleById);
+        FindInserts(audio, roleById, consoles);
 
         // Voices: union of sources/modifiers/effects over audio cables, never through a mixer or an insert loop.
         bool IsProcessor(long id) => roleById[id] is Role.Source or Role.Modifier or Role.Effect && !InsertHost.ContainsKey(id);
@@ -54,7 +55,7 @@ internal sealed class AudioTopology
         for (bool changed = true; changed;)
         {
             changed = false;
-            foreach (long mixer in rackOrder.Where(id => roleById[id] == Role.Mixer && !InsertHost.ContainsKey(id) && !parent.ContainsKey(id)))
+            foreach (long mixer in rackOrder.Where(id => roleById[id] == Role.Mixer && !consoles.Contains(id) && !InsertHost.ContainsKey(id) && !parent.ContainsKey(id)))
             {
                 List<long> feeders = audio.Where(c => c.Cable.To.ModuleId == mixer).Select(c => c.Cable.From.ModuleId).Distinct().ToList();
                 if (feeders.Count == 0 || !feeders.All(parent.ContainsKey))
@@ -120,7 +121,7 @@ internal sealed class AudioTopology
     /// From every audio output of a host M that is a "send" (by name) or that starts a loop back into M,
     /// the modules that can be reached from it and that lead back into M are M's inserts.
     /// </summary>
-    private void FindInserts(List<AnalyzedCable> audio, IReadOnlyDictionary<long, Role> roleById)
+    private void FindInserts(List<AnalyzedCable> audio, IReadOnlyDictionary<long, Role> roleById, IReadOnlySet<long> consoles)
     {
         Dictionary<long, List<long>> next = audio.GroupBy(c => c.Cable.From.ModuleId).ToDictionary(g => g.Key, g => g.Select(c => c.Cable.To.ModuleId).Distinct().ToList());
 
@@ -145,7 +146,7 @@ internal sealed class AudioTopology
             // FM, sync or CV input, it's feedback: drawn as a loop, not tucked under the host.
             bool returnsAudio = roleById[host] != Role.Source && audio
                 .Where(c => chain.Contains(c.Cable.From.ModuleId) && c.Cable.To.ModuleId == host)
-                .All(c => !SignalClassifier.IsModulationInput(c.ToPort));
+                .All(c => consoles.Contains(host) || !SignalClassifier.IsModulationInput(c.ToPort));
             if (closed && returnsAudio)
             {
                 foreach (long member in chain)

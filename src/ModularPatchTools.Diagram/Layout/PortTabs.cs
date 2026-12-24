@@ -55,7 +55,7 @@ public static partial class PortTabs
         string name = port.Split(" › ")[^1];
         // MIDI learn: the note or the controller tells cells apart. Surge modulation: the input, not what it moves.
         name = name.Split(" · ")[^1].Split(" → ")[0];
-        name = Parenthesis().Replace(name, "").Trim();
+        name = Parenthesis().Replace(name, "").Trim() is { Length: > 0 } bare ? bare : name;
         if (signal == SignalType.Pitch && Pitch().IsMatch(name))
         {
             return "V/oct";

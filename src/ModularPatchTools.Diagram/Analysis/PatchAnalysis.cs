@@ -37,6 +37,18 @@ public sealed record AnalyzedModule(
     /// <summary>Described in the user's own catalog (see <see cref="UserCatalog"/>).</summary>
     public bool UserDefined { get; init; }
 
+    /// <summary>The sequencer track this output panel plays, part of its title (see <see cref="SequencerTracks"/>).</summary>
+    public string? Track { get; init; }
+
+    /// <summary>What its sequencer track, or its mixer, does that no cable shows, one fact per line.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+
+    /// <summary>The note effects its track plays through: "Arpeggiator → Echo".</summary>
+    public string? NoteEffects { get; init; }
+
+    /// <summary>The title without its track: "Track Out" for "Track Out · Bass #2".</summary>
+    public string TitleWithoutTrack => Track is null ? Title : Title[..Title.LastIndexOf($" · {Track}", StringComparison.Ordinal)];
+
     /// <summary>The Atomic rig side this box stands for, its bonded members folded into it (see <see cref="AtomicRigs"/>).</summary>
     public AtomicSide? Rig { get; init; }
 }
@@ -68,7 +80,19 @@ public sealed record ModRoute(string Target, double Depth)
 /// <param name="PitchOrigin">Title of the module the voice's notes ultimately come from (sequencer, MIDI…), if any.</param>
 public sealed record Voice(int Index, IReadOnlyList<long> ModuleIds, string Sources, string? PitchOrigin)
 {
-    public string Name => PitchOrigin is null ? $"Voice {Index + 1}: {Sources}" : $"Voice {Index + 1}: {Sources} ← {PitchOrigin}";
+    /// <summary>The name of the sequencer track it plays, if known; numbered when several voices share one.</summary>
+    public string? Track { get; init; }
+
+    /// <summary>The track's name is the one of its <see cref="PitchOrigin"/>, which needn't be repeated.</summary>
+    public bool TrackIsOrigin { get; init; }
+
+    /// <summary>"Take 5" when it plays a named track, "Voice 1" otherwise.</summary>
+    public string Label => Track ?? $"Voice {Index + 1}";
+
+    public string Name => $"{Label}: {Description}";
+
+    /// <summary>"LVCO ← ADDR-SEQ": its sources and where their notes come from.</summary>
+    public string Description => PitchOrigin is null || TrackIsOrigin ? Sources : $"{Sources} ← {PitchOrigin}";
 }
 
 public sealed record PatchAnalysis(

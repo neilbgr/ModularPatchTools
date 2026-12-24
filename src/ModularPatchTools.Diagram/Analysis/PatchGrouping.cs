@@ -6,7 +6,11 @@ namespace ModularPatchTools.Diagram.Analysis;
 /// <summary>A foldable part of the patch: a voice (sound + what animates it), the bus, or a band of shared modules.</summary>
 /// <param name="Key">Stable id ("voice-1", "bus", "time"…), used to remember which groups are unfolded.</param>
 /// <param name="Count">Number of identical voices folded together (four drones = 1 group, Count 4).</param>
-public sealed record PatchGroup(string Key, Band Band, string Title, IReadOnlyList<long> Members, IReadOnlyList<int> Voices, int Count, Role Role);
+public sealed record PatchGroup(string Key, Band Band, string Title, IReadOnlyList<long> Members, IReadOnlyList<int> Voices, int Count, Role Role)
+{
+    /// <summary>What a voice's lane is called when the box inside says the rest: "Voice 1", or its track's name.</summary>
+    public string Label { get; init; } = Title;
+}
 
 /// <summary>
 /// Splits a patch into groups the way it's explained: a voice is its sound path plus the modulators and pitch
@@ -19,14 +23,16 @@ public static class PatchGrouping
     {
         Dictionary<long, string> groupOf = new Dictionary<long, string>();
         List<(string Key, Band Band, string Title, List<int> Voices, Role Role)> groups = new List<(string, Band, string, List<int>, Role)>();
+        Dictionary<string, string> labels = new Dictionary<string, string>();
 
-        // Voices: identical one-module voices (e.g. four drones) fold into one group.
+        // Voices: identical one-module voices (e.g. four drones) fold into one group, unless named after their tracks.
         foreach (IGrouping<string, Voice> lane in analysis.Voices.GroupBy(v =>
-            v.ModuleIds.Count == 1 ? "single:" + analysis.Module(v.ModuleIds[0]).Module.CatalogKey : "voice:" + v.Index.ToString(CultureInfo.InvariantCulture)))
+            v.ModuleIds.Count == 1 && v.Track is null ? "single:" + analysis.Module(v.ModuleIds[0]).Module.CatalogKey : "voice:" + v.Index.ToString(CultureInfo.InvariantCulture)))
         {
             List<Voice> voices = lane.ToList();
             string key = "voice-" + string.Join("-", voices.Select(v => v.Index + 1));
-            string title = voices.Count == 1 ? voices[0].Name : $"Voices {string.Join(", ", voices.Select(v => v.Index + 1))}: {BaseTitle(voices[0].Sources)} ×{voices.Count}";
+            labels[key] = voices.Count == 1 ? voices[0].Label : $"Voices {string.Join(", ", voices.Select(v => v.Index + 1))}";
+            string title = voices.Count == 1 ? voices[0].Name : $"{labels[key]}: {BaseTitle(voices[0].Sources)} ×{voices.Count}";
             groups.Add((key, Band.Voice, title, voices.Select(v => v.Index).ToList(), Role.Source));
             foreach (AnalyzedModule module in analysis.Modules.Where(m => m.Voice is int v && voices.Any(x => x.Index == v)))
             {
@@ -81,7 +87,10 @@ public static class PatchGrouping
             .Select(g => new PatchGroup(
                 g.Key, g.Band, g.Title,
                 analysis.Modules.Where(m => groupOf[m.Module.Id] == g.Key).Select(m => m.Module.Id).ToList(),
-                g.Voices, Math.Max(1, g.Voices.Count), g.Role))
+                g.Voices, Math.Max(1, g.Voices.Count), g.Role)
+            {
+                Label = labels.GetValueOrDefault(g.Key, g.Title),
+            })
             .ToList();
     }
 

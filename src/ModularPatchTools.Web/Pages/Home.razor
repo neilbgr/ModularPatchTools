@@ -5,7 +5,7 @@
 
 <PageTitle>@(fileTitle is null ? "Modular Patch Tools" : $"{fileTitle} · Modular Patch Tools")</PageTitle>
 
-<div class="vpd-root vpd-app" data-theme="@(theme == "auto" ? null : theme)">
+<div class="vpd-root vpd-app" data-theme="@(theme == "auto" ? null : theme)" inert="@(loading is not null)" aria-busy="@(loading is not null ? "true" : null)">
     @* The rail: like the metal rail a row of modules hangs from, the one piece of decoration of the page. *@
     <header class="vpd-rail">
         <div class="rail-title">
@@ -261,7 +261,17 @@
                                 }
                             </p>
                         }
-                        <p class="muted">@string.Join(" · ", selectedNode.Details)</p>
+                        @if (selectedNode.Notes.Count > 0)
+                        {
+                            @* What the sequencer does inside: no cable shows it. *@
+                            <ul class="track-notes">
+                                @foreach (string note in selectedNode.Notes)
+                                {
+                                    <li>@note</li>
+                                }
+                            </ul>
+                        }
+                        <p class="muted">@string.Join(" · ", selectedNode.Details.Except(selectedNode.Notes))</p>
                         @if (SelectedModuleKey is string moduleKey)
                         {
                             <button class="vpd-link describe" @onclick="() => DescribeModule(moduleKey)">
@@ -321,8 +331,19 @@
         }
     </div>
 </div>
+@if (loading is not null)
+{
+    @* Over the whole page, itself inert meanwhile: nothing can be clicked or typed until the patch is there. *@
+    <div class="vpd-loading" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <p>Loading @loading…</p>
+    </div>
+}
 
 @code {
+    // The patch being loaded: the page is frozen under a "Loading" cover.
+    private string? loading;
+
     private PatchAnalysis? analysis;
     private PatchArchive? archive;
     private byte[]? patchBytes;
@@ -444,15 +465,48 @@
         }
         if (query.TryGetValue("sample", out string? sample))
         {
-            await LoadSampleAsync(sample);
+            await WhileLoadingAsync(sample, () => LoadSampleAsync(sample));
         }
         else if (query.TryGetValue("url", out string? url))
         {
-            await LoadUrlAsync(url, query.GetValueOrDefault("name"));
+            await WhileLoadingAsync(query.GetValueOrDefault("name") ?? "the patch", () => LoadUrlAsync(url, query.GetValueOrDefault("name")));
         }
     }
 
-    private async Task LoadAsync(InputFileChangeEventArgs e)
+    /// <summary>
+    /// Runs a load under the "Loading" cover. Reading and analyzing a patch keeps the browser's only thread busy, so the
+    /// cover has to be on screen before it starts.
+    /// </summary>
+    private async Task WhileLoadingAsync(string name, Func<Task> load)
+    {
+        if (loading is not null)
+        {
+            return;
+        }
+        loading = name;
+        try
+        {
+            StateHasChanged();
+            try
+            {
+                await JS.InvokeVoidAsync("vpdPainted");
+            }
+            catch (JSException)
+            {
+                // A script cached from an older release doesn't have it: the patch loads all the same.
+                await Task.Delay(50);
+            }
+            await load();
+        }
+        finally
+        {
+            loading = null;
+        }
+    }
+
+    private Task LoadAsync(InputFileChangeEventArgs e) => WhileLoadingAsync(e.File.Name, () => LoadFileAsync(e));
+
+    private async Task LoadFileAsync(InputFileChangeEventArgs e)
     {
         if (e.File.Size > PatchLoadError.MaxPatchBytes)
         {
@@ -521,7 +575,7 @@
 
     private async Task OpenConvertedAsync((string FileName, byte[] Bytes) patch)
     {
-        await ShowAsync(patch.FileName, patch.Bytes);
+        await WhileLoadingAsync(patch.FileName, () => ShowAsync(patch.FileName, patch.Bytes));
         tab = Tab.Diagram;
     }
 

@@ -49,6 +49,20 @@ internal static class InspectCommand
             output.WriteLine($"  {"",-16}   {string.Join(", ", group.Members.Select(id => analysis.Module(id).Title))}");
         }
 
+        if (analysis.Modules.Any(m => m.Notes.Count > 0))
+        {
+            output.WriteLine();
+            output.WriteLine("[Tracks] (inside the sequencer: no cable shows it)");
+            foreach (AnalyzedModule module in analysis.Modules.Where(m => m.Notes.Count > 0))
+            {
+                output.WriteLine($"  {module.Title}");
+                foreach (string note in module.Notes)
+                {
+                    output.WriteLine($"    {note}");
+                }
+            }
+        }
+
         output.WriteLine();
         output.WriteLine("[Cables]");
         foreach (AnalyzedCable cable in analysis.Cables.OrderBy(c => c.Signal))

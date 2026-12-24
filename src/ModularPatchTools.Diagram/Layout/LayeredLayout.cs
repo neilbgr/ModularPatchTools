@@ -265,7 +265,7 @@ public static class LayeredLayout
                 {
                     // Every voice has its own lane from the start, folded or not: unfolding one doesn't move the others.
                     CloseFolded();
-                    lanes.Add(new Lane(band, null, VoiceLaneTitle(group.Title), new List<string> { folding.SingleBox(group) }));
+                    lanes.Add(new Lane(band, null, group.Label, new List<string> { folding.SingleBox(group) }));
                 }
                 else
                 {
@@ -687,7 +687,7 @@ public static class LayeredLayout
                 (int mc, double my) = placement.Positions[ModuleKey(id)];
                 string origin = m.InsertOf is long host ? $"insert of {analysis.Module(host).Title}"
                     : m.Rig is AtomicSide rig ? rig.Description
-                    : m.Expanders.Count > 0 ? $"{m.Plugin} + {string.Join(", ", m.Expanders)}" : m.Plugin;
+                    : m.Expanders.Count > 0 ? $"{m.Plugin} + {string.Join(", ", m.Expanders)}" : m.NoteEffects ?? m.Plugin;
                 // "MIDI" or "UTILITY" would say less than the module's own name: those keep it.
                 bool byFunction = functionNames && m.Function is not (Core.Catalog.ModuleFunction.Midi or Core.Catalog.ModuleFunction.Audio or Core.Catalog.ModuleFunction.Utility);
                 string moduleTitle = byFunction ? FunctionTitle(m) : m.Title;
@@ -696,6 +696,7 @@ public static class LayeredLayout
                     ModuleDetails(analysis, m, cablesTo, cablesFrom), columnX[mc], my, NodeWidth, placement.HeightOf[ModuleKey(id)])
                 {
                     Function = m.Function,
+                    Notes = m.Notes,
                     LibraryKey = libraryLinks && Core.Catalog.VcvLibrary.IsListed(m.Plugin) ? Core.Catalog.VcvLibrary.Key(m.Plugin, m.Module.Model) : null,
                 });
             }
@@ -707,10 +708,6 @@ public static class LayeredLayout
         }
         return nodes.Select(n => n with { Tabs = tabs.Of(n.Key) }).ToList();
     }
-
-    /// <summary>"Voice 1" from "Voice 1: LVCO ← ADDR-SEQ": the box inside already says the rest.</summary>
-    private static string VoiceLaneTitle(string groupTitle) =>
-        groupTitle.IndexOf(": ", StringComparison.Ordinal) is int colon and > 0 ? groupTitle[..colon] : groupTitle;
 
     /// <summary>"Scope 'Channel A' ← SLEW #1 'Signal'" for every monitor cable leaving a box (or a module folded in it).</summary>
     private sealed class Watched
@@ -733,9 +730,13 @@ public static class LayeredLayout
             (node.IsFolded ? byGroup[node.Group] : node.ModuleId is long id ? byModule[id] : Enumerable.Empty<string>()).ToList();
     }
 
-    /// <summary>"FILTER #2": the function, numbered like the module when several share a name.</summary>
+    /// <summary>"FILTER #2": the function, numbered like the module when several share a name, or with the track it plays.</summary>
     private static string FunctionTitle(AnalyzedModule module)
     {
+        if (module.Track is not null)
+        {
+            return Core.Catalog.ModuleFunctions.Label(module.Function).ToUpperInvariant() + module.Title[module.TitleWithoutTrack.Length..];
+        }
         int hash = module.Title.LastIndexOf(" #", StringComparison.Ordinal);
         return Core.Catalog.ModuleFunctions.Label(module.Function).ToUpperInvariant() + (hash > 0 ? module.Title[hash..] : "");
     }
@@ -762,6 +763,10 @@ public static class LayeredLayout
         }
         // "PULSE ← Host MIDI" reads better than "Voice 2: PULSE ← Host MIDI" on a box.
         Voice first = analysis.Voices[group.Voices[0]];
+        if (first.Track is not null)
+        {
+            return first.Name;
+        }
         string sources = group.Count > 1 ? $"{analysis.Module(first.ModuleIds[0]).Title.Split(" #")[0]} ×{group.Count}" : first.Sources;
         return first.PitchOrigin is null ? sources : $"{sources} ← {first.PitchOrigin}";
     }
@@ -792,6 +797,7 @@ public static class LayeredLayout
         {
             lines.Add($"with expanders: {string.Join(", ", module.Expanders)}");
         }
+        lines.AddRange(module.Notes);
         if (module.Rig is AtomicSide rig)
         {
             lines.Add($"bonded, left to right: {string.Join(", ", rig.Members.Select(m => rig.Labels[m.Id]))}");

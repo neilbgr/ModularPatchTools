@@ -29,6 +29,10 @@ public sealed record DiagramNode(
     /// <summary>What the module does (drawn as an icon); null for a folded group.</summary>
     public ModuleFunction? Function { get; init; }
 
+    /// <summary>What a sequencer's track or mixer does that no cable shows; part of <see cref="Details"/> too.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+
     /// <summary>"plugin/model" of a module listed in the VCV Library, to link its page; null for folded groups and Cardinal-only modules.</summary>
     public string? LibraryKey { get; init; }
 

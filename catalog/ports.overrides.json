@@ -334,5 +334,34 @@
       "Button 1",
       "Button 2"
     ]
+  },
+  "Tessera/TrackOut": {
+    "inputs": [
+      "IN left",
+      "IN right"
+    ],
+    "outputs": [
+      "Pitch (1V/oct)",
+      "Gate",
+      "Velocity",
+      "Release velocity",
+      "Timbre",
+      "Pressure",
+      "Automation",
+      "OUT left",
+      "OUT right"
+    ]
+  },
+  "Tessera/Roll": {
+    "outputs": [
+      "Clock",
+      "Reset",
+      "Run",
+      "Loop end",
+      "Bar",
+      "Click",
+      "MAIN left",
+      "MAIN right"
+    ]
   }
 }

@@ -13,6 +13,13 @@ window.vpdDownloadBlob = (fileName, blob) => {
   URL.revokeObjectURL(url);
 };
 
+// Resolves once what was just rendered is on screen: the second frame starts after the first is painted. A hidden tab
+// paints no frames, so it doesn't wait for them.
+window.vpdPainted = () => new Promise(resolve => {
+  requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  setTimeout(resolve, 250);
+});
+
 window.vpdScrollIntoView = element => element.scrollIntoView({ block: 'start' });
 
 // A native modal <dialog>: Escape closes it by itself; a click on the backdrop (the dialog element itself, around its content) too.

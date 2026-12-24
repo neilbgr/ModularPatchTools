@@ -6,7 +6,8 @@ namespace ModularPatchTools.Diagram.Analysis;
 public static class IntentSuggester
 {
     /// <summary>A label the author typed (<paramref name="labeledPort"/>) is written as typed, other port names in lower case.</summary>
-    public static string Suggest(SignalType signal, string fromTitle, string fromPort, string toTitle, string toPort, Role fromRole, Role toRole, bool labeledPort = false)
+    /// <param name="mover">What moves the port, when it says more than the module it comes from (an automation lane's name).</param>
+    public static string Suggest(SignalType signal, string fromTitle, string fromPort, string toTitle, string toPort, Role fromRole, Role toRole, bool labeledPort = false, string? mover = null)
     {
         string port = toPort.ToLowerInvariant();
         string shown = labeledPort ? toPort : port;
@@ -40,15 +41,15 @@ public static class IntentSuggester
                 }
                 return port.Contains("run") ? "starts / stops" : $"triggers {shown}";
             default:
-                return fromRole is Role.Io or Role.Performance ? $"hand control of {shown}" : $"{Short(fromTitle)} moves {shown}";
+                return fromRole is Role.Io or Role.Performance ? $"hand control of {shown}" : $"{mover ?? Short(fromTitle)} moves {shown}";
         }
     }
 
     /// <summary>For a modulation-matrix input, name the knobs it moves, strongest first.</summary>
-    public static string SuggestMod(string fromTitle, Role fromRole, IReadOnlyList<ModRoute> routes)
+    public static string SuggestMod(string fromTitle, Role fromRole, IReadOnlyList<ModRoute> routes, string? mover = null)
     {
         string targets = string.Join(" & ", routes.OrderByDescending(r => Math.Abs(r.Depth)).Select(r => r.Target.ToLowerInvariant()));
-        return fromRole is Role.Io or Role.Performance ? $"hand control of {targets}" : $"{Short(fromTitle)} moves {targets}";
+        return fromRole is Role.Io or Role.Performance ? $"hand control of {targets}" : $"{mover ?? Short(fromTitle)} moves {targets}";
     }
 
     private static string Short(string title) => title.Split(' ')[0];

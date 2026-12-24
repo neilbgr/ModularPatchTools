@@ -44,7 +44,8 @@ public sealed class PatchAnalyzer
     public PatchAnalysis Analyze(PatchDocument saved, ColorConvention colors = ColorConvention.Auto)
     {
         // Bays and other cable-less links are analyzed as the direct cables they stand for; the saved patch is kept for display.
-        PatchDocument patch = WirelessLinks.Bypass(saved);
+        SequencerTracks tracks = new SequencerTracks(WirelessLinks.Bypass(saved));
+        PatchDocument patch = tracks.Patch;
         List<string> diagnostics = new List<string>();
         bool PhaseCabled(PatchModule member) => AtomicRigs.PhaseCabled(patch, member);
         Dictionary<long, PatchModule> byId = ById(patch.Modules);
@@ -59,9 +60,10 @@ public sealed class PatchAnalyzer
         }
         HashSet<long> cabled = patch.Cables.SelectMany(c => new[] { c.From.ModuleId, c.To.ModuleId }).Where(byId.ContainsKey)
             .Select(id => baseOf.GetValueOrDefault(id, id)).ToHashSet();
-        // A rig side works with no cable at all (a step sequencer playing to its own faders): shown all the same.
-        List<PatchModule> shown = patch.Modules.Where(m => cabled.Contains(m.Id) || rigOf.TryGetValue(m.Id, out AtomicSide? side) && side.BaseId == m.Id).ToList();
-        Dictionary<long, string> titles = Titles(shown, rigOf);
+        // A rig side works with no cable at all (a step sequencer playing to its own faders): shown all the same, as is a
+        // sequencer whose tracks play out of other panels.
+        List<PatchModule> shown = patch.Modules.Where(m => cabled.Contains(m.Id) || rigOf.TryGetValue(m.Id, out AtomicSide? side) && side.BaseId == m.Id || tracks.Drives(m.Id, cabled)).ToList();
+        Dictionary<long, string> titles = Titles(shown, rigOf, tracks);
 
         Dictionary<long, Role> roleById = new Dictionary<long, Role>();
         SortedSet<string> missingPortNames = new SortedSet<string>(StringComparer.Ordinal);
@@ -69,7 +71,7 @@ public sealed class PatchAnalyzer
         foreach (PatchModule module in shown)
         {
             ModuleInfo info = ports.Get(module.Plugin, module.Model);
-            (Role role, RoleSource roleSource) = rigOf.TryGetValue(module.Id, out AtomicSide? rig)
+            (Role role, RoleSource roleSource) = module.Mixer is not null ? (Role.Mixer, RoleSource.Explicit) : rigOf.TryGetValue(module.Id, out AtomicSide? rig)
                 ? (AtomicRigs.RoleOf(rig, PhaseCabled), RoleSource.Explicit)
                 : roles.ResolveWithSource(module.Plugin, module.Model, info);
             bool guessed = roleSource >= RoleSource.Description;
@@ -102,7 +104,7 @@ public sealed class PatchAnalyzer
         }
 
         List<AnalyzedCable> inside = new List<AnalyzedCable>();
-        List<AnalyzedCable> cables = TypeCables(patch, byId, baseOf, titles, roleById, diagnostics, colors, sideOf, rigOf, inside);
+        List<AnalyzedCable> cables = TypeCables(patch, byId, baseOf, titles, roleById, diagnostics, colors, sideOf, rigOf, inside, tracks);
         ResolveContextualRoles(shown, cables, roleById);
 
         // Host modules that send audio into the patch act as audio sources (external audio in).
@@ -117,7 +119,8 @@ public sealed class PatchAnalyzer
 
         Dictionary<long, AnalyzedCable?> originOf = shown.Where(m => audioRole[m.Id] == Role.Source)
             .ToDictionary(m => m.Id, m => PitchOrigin(m.Id, cables, roleById));
-        AudioTopology topology = new AudioTopology(shown.Select(m => m.Id).ToList(), cables, audioRole, id => originOf.GetValueOrDefault(id)?.Cable.From);
+        AudioTopology topology = new AudioTopology(shown.Select(m => m.Id).ToList(), cables, audioRole, id => originOf.GetValueOrDefault(id)?.Cable.From,
+            shown.Where(m => m.Mixer is not null).Select(m => m.Id).ToHashSet());
 
         // A module sending notes to voices from several outputs (keyboard zones…) names the output too.
         HashSet<long> splitOrigins = originOf.Values.OfType<AnalyzedCable>()
@@ -138,11 +141,32 @@ public sealed class PatchAnalyzer
             .SelectMany(g => g.OrderBy(v => v.Origin?.Cable.From.PortId ?? 0).ThenBy(v => v.Position))
             .Select(v => v.Members)
             .ToList();
+        // The track of the panel playing its notes, or else the only track its sound goes back to.
+        (string? Track, bool IsOrigin) TrackOf(List<long> members)
+        {
+            if (OriginOfVoice(members) is AnalyzedCable origin && tracks.ForVoice(origin.Cable.From.ModuleId) is string played)
+            {
+                return (played, true);
+            }
+            List<string?> returns = cables.Where(c => members.Contains(c.Cable.From.ModuleId)).Select(c => tracks.PanelAt(c.Cable.To)).OfType<long>()
+                .Select(tracks.ForVoice).Distinct().ToList();
+            return (returns.Count == 1 ? returns[0] : null, false);
+        }
+        List<(string? Track, bool IsOrigin)> trackOf = ordered.Select(TrackOf).ToList();
+        string? TrackLabel(int index)
+        {
+            string? track = trackOf[index].Track;
+            return track is null || trackOf.Count(t => t.Track == track) == 1 ? track : $"{track} #{trackOf.Take(index + 1).Count(t => t.Track == track)}";
+        }
         List<Voice> voices = ordered.Select((members, index) =>
         {
             List<long> sources = members.Where(id => audioRole[id] == Role.Source).ToList();
             AnalyzedCable? origin = OriginOfVoice(members);
-            return new Voice(index, members, string.Join(" + ", sources.Select(id => titles[id])), origin is null ? null : OriginName(origin));
+            return new Voice(index, members, string.Join(" + ", sources.Select(id => titles[id])), origin is null ? null : OriginName(origin))
+            {
+                Track = TrackLabel(index),
+                TrackIsOrigin = trackOf[index].IsOrigin,
+            };
         }).ToList();
         Dictionary<long, int> voiceById = voices.SelectMany(v => v.ModuleIds.Select(id => (id, v.Index))).ToDictionary(p => p.id, p => p.Index);
 
@@ -157,9 +181,12 @@ public sealed class PatchAnalyzer
             modules.Add(new AnalyzedModule(module, titles[module.Id], module.Plugin, roleById[module.Id], band, voice, host)
             {
                 Expanders = baseOf.Where(kv => kv.Value == module.Id && !rigOf.ContainsKey(kv.Key)).Select(kv => ExpanderName(byId[kv.Key])).ToList(),
-                Function = ModuleFunctions.Of(roleById[module.Id], ports.Get(module.Plugin, module.Model).Tags, module.Model, ports.Get(module.Plugin, module.Model).Name),
+                Function = module.Mixer is not null ? ModuleFunction.Mixer : ModuleFunctions.Of(roleById[module.Id], ports.Get(module.Plugin, module.Model).Tags, module.Model, ports.Get(module.Plugin, module.Model).Name),
                 UserDefined = userDefined.Contains(module.CatalogKey),
                 Rig = rigOf.GetValueOrDefault(module.Id),
+                Track = tracks.Of(module.Id),
+                Notes = tracks.Notes(module, id => titles.GetValueOrDefault(id)),
+                NoteEffects = tracks.Effects(module.Id),
             });
         }
 
@@ -201,10 +228,11 @@ public sealed class PatchAnalyzer
         AtomicRigs.Name(module, index, PortLabels.Name(module, index, ports.InputName(module.Plugin, module.Model, index), input: true), input: true);
 
     private List<AnalyzedCable> TypeCables(PatchDocument patch, Dictionary<long, PatchModule> byId, Dictionary<long, long> baseOf, Dictionary<long, string> titles, Dictionary<long, Role> roleById, List<string> diagnostics, ColorConvention colors,
-        Dictionary<long, AtomicSide> sideOf, Dictionary<long, AtomicSide> rigOf, List<AnalyzedCable> inside)
+        Dictionary<long, AtomicSide> sideOf, Dictionary<long, AtomicSide> rigOf, List<AnalyzedCable> inside, SequencerTracks tracks)
     {
         string PortOn(PatchModule module, string port) => rigOf.TryGetValue(module.Id, out AtomicSide? rig) ? $"{rig.Labels[module.Id]} › {port}" : this.PortOn(module, port, baseOf);
-        SignalType? Gives(PortRef output) => sideOf.TryGetValue(output.ModuleId, out AtomicSide? side) ? AtomicRigs.Gives(side, byId[output.ModuleId], output.PortId, m => AtomicRigs.PhaseCabled(patch, m)) : null;
+        SignalType? Gives(PortRef output) => sideOf.TryGetValue(output.ModuleId, out AtomicSide? side) ? AtomicRigs.Gives(side, byId[output.ModuleId], output.PortId, m => AtomicRigs.PhaseCabled(patch, m)) : tracks.Gives(output);
+        bool ToMixer(PatchCable c) => byId[c.To.ModuleId].Mixer is not null;
         List<PatchCable> kept = patch.Cables.Where(c => byId.ContainsKey(c.From.ModuleId) && byId.ContainsKey(c.To.ModuleId)).ToList();
         // The signal is typed from what the port is, not from what its controller usually does.
         string TypedFromPort(PatchCable c) => PortOn(byId[c.From.ModuleId], MidiLearn.Name(byId[c.From.ModuleId], c.From.PortId, OutputName(byId[c.From.ModuleId], c.From.PortId), meaning: false));
@@ -214,7 +242,7 @@ public sealed class PatchAnalyzer
         {
             ColorConvention.Follow => true,
             ColorConvention.Ignore => false,
-            _ => ColorsFollowConvention(kept.Select(c => (c.Color, TypedFromPort(c), ToPort(c), RoleOf(c.From.ModuleId), RoleOf(c.To.ModuleId), Gives(c.From))), diagnostics),
+            _ => ColorsFollowConvention(kept.Select(c => (c.Color, TypedFromPort(c), ToPort(c), RoleOf(c.From.ModuleId), RoleOf(c.To.ModuleId), ToMixer(c) ? SignalType.Audio : Gives(c.From))), diagnostics),
         };
 
         List<AnalyzedCable> cables = new List<AnalyzedCable>();
@@ -254,14 +282,20 @@ public sealed class PatchAnalyzer
 
             (SignalType signal, string? mismatch) = classifier.Classify(useColors ? cable.Color : null, typedFromPort, typedToPort, roleById[from.Id], roleById[to.Id],
                 baseOf.ContainsKey(toModule.Id) || rigOf.ContainsKey(toModule.Id) ? null : SignalClassifier.InputsOf(ports.Get(to.Plugin, to.Model).Tags), Gives(original.From));
+            // A sequencer's mixer only takes and gives sound, whatever its tracks are called.
+            if (from.Mixer is not null || to.Mixer is not null)
+            {
+                (signal, mismatch) = (SignalType.Audio, null);
+            }
             if (mismatch is not null)
             {
                 diagnostics.Add($"{titles[from.Id]} '{fromPort}' → {titles[to.Id]} '{toPort}': {mismatch}");
             }
 
-            string intent = routes.Count > 0
-                ? IntentSuggester.SuggestMod(titles[from.Id], roleById[from.Id], routes)
-                : IntentSuggester.Suggest(signal, titles[from.Id], fromPort.Split(" › ")[^1], titles[to.Id], toPort.Split(" › ")[^1], roleById[from.Id], roleById[to.Id], labeledTo);
+            string? mover = tracks.Mover(original.From);
+            string intent = to.Mixer is not null ? $"into {toPort.Split(" · ", 2)[^1]}" : routes.Count > 0
+                ? IntentSuggester.SuggestMod(titles[from.Id], roleById[from.Id], routes, mover)
+                : IntentSuggester.Suggest(signal, titles[from.Id], fromPort.Split(" › ")[^1], titles[to.Id], toPort.Split(" › ")[^1], roleById[from.Id], roleById[to.Id], labeledTo, mover);
             AnalyzedCable analyzed = new AnalyzedCable(cable, fromPort, toPort, signal, intent) { Routes = routes };
             // Between two members of one rig side: inside the box.
             if (rigOf.TryGetValue(fromModule.Id, out AtomicSide? fromRig) && rigOf.GetValueOrDefault(toModule.Id) == fromRig)
@@ -514,18 +548,25 @@ public sealed class PatchAnalyzer
     private string PortOn(PatchModule module, string port, Dictionary<long, long> baseOf) =>
         baseOf.ContainsKey(module.Id) ? $"{ExpanderName(module)} › {port}" : port;
 
-    /// <summary>Catalog name, or the model slug, or an Atomic rig side's members ("CLK · CV×4 · SEQ"); duplicates get "#2", "#3"… in rack order.</summary>
-    private Dictionary<long, string> Titles(IReadOnlyList<PatchModule> modules, Dictionary<long, AtomicSide> rigOf)
+    /// <summary>Catalog name, or the model slug, or an Atomic rig side's members ("CLK · CV×4 · SEQ"), then the track it plays ("Track Out · Bass"); duplicates get "#2", "#3"… in rack order.</summary>
+    private Dictionary<long, string> Titles(IReadOnlyList<PatchModule> shown, Dictionary<long, AtomicSide> rigOf, SequencerTracks tracks)
     {
+        string Name(PatchModule m) => ports.Get(m.Plugin, m.Model).Name ?? m.Model;
         Dictionary<long, string> titles = new Dictionary<long, string>();
-        foreach (IGrouping<string, PatchModule> group in modules.GroupBy(m => rigOf.TryGetValue(m.Id, out AtomicSide? rig) ? rig.Title : ports.Get(m.Plugin, m.Model).Name ?? m.Model))
+        void Number(IEnumerable<IGrouping<string, PatchModule>> groups)
         {
-            List<PatchModule> ordered = group.OrderBy(m => m.Row).ThenBy(m => m.Column).ToList();
-            for (int i = 0; i < ordered.Count; i++)
+            foreach (IGrouping<string, PatchModule> group in groups)
             {
-                titles[ordered[i].Id] = ordered.Count == 1 ? group.Key : $"{group.Key} #{i + 1}";
+                List<PatchModule> ordered = group.OrderBy(m => m.Row).ThenBy(m => m.Column).ToList();
+                for (int i = 0; i < ordered.Count; i++)
+                {
+                    titles[ordered[i].Id] = ordered.Count == 1 ? group.Key : $"{group.Key} #{i + 1}";
+                }
             }
         }
+        Number(shown.Where(m => m.Mixer is null).GroupBy(m => rigOf.TryGetValue(m.Id, out AtomicSide? rig) ? rig.Title : tracks.Of(m.Id) is string track ? $"{Name(m)} · {track}" : Name(m)));
+        // A sequencer's mixer, after the sequencer: "Roll #2 · Mixer".
+        Number(shown.Where(m => m.Mixer is not null).GroupBy(m => $"{titles.GetValueOrDefault(m.Mixer!.SequencerId) ?? Name(m)} · Mixer"));
         return titles;
     }
 }

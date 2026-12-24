@@ -116,9 +116,10 @@
     protected override void OnParametersSet()
     {
         detection = PatchDetector.Detect(Archive);
-        types = Analysis.Modules
+        // A sequencer's mixer is a box of the diagram, not a module of the file.
+        types = Analysis.Modules.Where(m => m.Module.Mixer is null)
             .GroupBy(m => VcvLibrary.Key(m.Plugin, m.Module.Model))
-            .Select(g => new ModuleType(g.Key, instanceNumber.Replace(g.First().Title, ""), g.OrderBy(m => m.Title, StringComparer.Ordinal).ToList()))
+            .Select(g => new ModuleType(g.Key, instanceNumber.Replace(g.First().TitleWithoutTrack, ""), g.OrderBy(m => m.Title, StringComparer.Ordinal).ToList()))
             .OrderBy(t => t.Instances.Min(m => m.Band)).ThenBy(t => t.Name, StringComparer.Ordinal)
             .ToList();
         // Every module of the file, docked expanders included: all of them may be missing from the user's Rack.

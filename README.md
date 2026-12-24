@@ -180,6 +180,13 @@ Click a box (web app) to unfold it into its modules, in a lane of its own. The C
 - **Surge XT modulation**: Surge XT modules have "Modulation Signal n" inputs that can be assigned to any knob. The tool reads which knob each input moves and by how much (`Mod 1 → Cutoff +35%`), or reports when an input moves nothing.
 - **MIDI learn**: the cells of MIDI gate and CC modules (Rack's MIDI to Gate / MIDI CC to CV and their CV to MIDI counterparts, Cardinal's Host MIDI Gate / CC) are named by the note or controller they learned in the patch: `Gate 13 · A2`, `Cell 2 · CC 74 (cutoff)`.
 - **Typed labels**: the ports of Aluminium's Fader, Faders2, Faders4, Buttons and PadX take the label typed on their panel, as the module itself names them: `Fader 2` becomes `Cutoff`, PadX's `Lane 3` becomes `Drums 3`.
+- **Tessera's Roll**: [Tessera](https://github.com/elisvathi/tessera)'s Roll sequences and mixes, so it's two boxes. `Roll` and its panels, named after their track (`Track Out · Bass`), play the notes; `Roll · Mixer` takes the sound back from every track, with the effects patched on them as send/returns. A voice takes the name of its track rather than `Voice 1`, and automation the name of its lane. Click a panel or the mixer for what no cable shows: note effects, modulators, automation, levels, sends. Knobs that Roll turns without a cable are listed there too, not drawn.
+
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/roll-mixer-dark.png">
+    <img alt="A Tessera patch: Roll's panels play the Bass and Lead voices, whose sound ends in the Roll · Mixer box with Plateau as its send/return; the mixer's sheet lists each track's level and sends" src="docs/screenshots/roll-mixer-light.png">
+  </picture>
+
 - **Scopes and displays** show by default as boxes in a column on the right, each next to what it watches, with thin dashed cables. "Scopes & displays" can show them instead as a 👁 badge on the box they watch, or hide them (they explain nothing about the sound). The command line leaves them out unless asked (`--scopes`).
 
   <picture>
@@ -344,7 +351,7 @@ dotnet run --project src/ModularPatchTools.Cli -- <command>
 
 | Command | Does |
 |---|---|
-| `modpatch info <patch.vcv>` | Format, Rack or Cardinal origin, then modules by band, voices and their chains, inserts, groups, typed cables, loops, diagnostics |
+| `modpatch info <patch.vcv>` | Format, Rack or Cardinal origin, then modules by band, voices and their chains, inserts, groups, what a Tessera track does without cables, typed cables, loops, diagnostics |
 | `modpatch convert <in.vcv> [out.vcv] [--to cardinal\|rack] [--force] [--no-cable-colors]` | Convert between Rack and Cardinal (see [above](#converting-between-rack-and-cardinal)) |
 | `modpatch diagram <patch.vcv> [-o out.html]` | Self-contained interactive HTML page (folded overview) |
 | `modpatch diagram <patch.vcv> -f svg\|dot\|mmd\|json [-o file]` | Other formats |

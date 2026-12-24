@@ -57,6 +57,8 @@ public static class PatchReader
                 LearnedCcs = Integers((module["data"] as JsonObject)?["ccs"]),
                 Labels = Labels(module["data"] as JsonObject),
                 LinkedSourceId = PatchJson.Long((module["data"] as JsonObject)?["srcId"]),
+                TrackBinding = TrackBinding(module),
+                Song = SequencerSong.Read(module),
                 Bypassed = PatchJson.Bool(module["bypass"]) ?? false,
             });
         }
@@ -124,6 +126,12 @@ public static class PatchReader
             ? new List<string>()
             : channels.Select(c => PatchJson.String((c as JsonObject)?["label"]) ?? "").ToList();
     }
+
+    private static TrackBinding? TrackBinding(JsonObject module) =>
+        PatchJson.String(module["plugin"]) == "Tessera" && module["data"] is JsonObject data
+            && PatchJson.Long(data["source"]) is long source && PatchJson.Long(data["track"]) is long track
+            ? new TrackBinding(source, PatchJson.String(data["sourceName"]) ?? "", track, PatchJson.Bool(data["followSelected"]) ?? false)
+            : null;
 
     private static List<int> Integers(JsonNode? node) =>
         node is JsonArray array ? array.Select(n => PatchJson.Int(n) ?? -1).ToList() : new List<int>();

@@ -5,6 +5,21 @@ made; on release, the section is renamed to the version and becomes the GitHub r
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-24
+
+### Added
+
+- Tessera's Roll is shown as what it is, a sequencer and a mixer:
+  - its audio side is a box of its own, `Roll · Mixer`, taking the sound of every track and giving MAIN: voices end there, effects patched between a Track Out's OUT and IN are its send/returns, and the sequencer is no longer part of a feedback loop;
+  - a Track Out, Drum Out or Auto Out shows the track it plays (`Track Out · Bass`), and a voice played by a named track, or whose sound goes back to one, takes its name instead of `Voice 1`;
+  - Auto Out's jacks and cable intents name the automation lane (`AUTO 1 · Filter sweep`), Drum Out's jacks the drum (`Snare velocity`);
+  - a track's note effects are on its box (`Arpeggiator → Echo`), and the module sheet, tooltips and `modpatch info` list what no cable shows: voices, note effects, modulators, automation and what it moves, levels and sends.
+- Web app: while a patch loads, the page is frozen under a cover naming the file being loaded.
+
+### Fixed
+
+- Tessera's Track Out and Roll jacks have the names the modules give them (`IN left`, `Velocity`, `MAIN left`), and the cables carrying their sound are audio, not modulation.
+
 ## [1.6.0] - 2026-12-11
 
 ### Added
@@ -186,7 +201,8 @@ First release.
 - **Convert**: patches between VCV Rack and Cardinal, with warnings for modules official Cardinal doesn't load.
 - Web app (Blazor WebAssembly, runs in the browser) and `vcvpatch` command line for Linux, Windows and macOS.
 
-[Unreleased]: https://github.com/neilbgr/ModularPatchTools/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/neilbgr/ModularPatchTools/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/neilbgr/ModularPatchTools/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/neilbgr/ModularPatchTools/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/neilbgr/ModularPatchTools/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/neilbgr/ModularPatchTools/compare/v1.4.0...v1.4.1
